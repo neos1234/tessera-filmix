@@ -53,6 +53,7 @@ class FilmixCard : public tessera::Card {
     parent_ = context.parent;
     width_ = context.width;
     height_ = context.height;
+    result_step_ = ui::px(38);
     header_ = make_label(Font::TITLE, 0, 0);
     note_ = make_label(Font::BODY, 0, ui::line_height(Font::TITLE) + ui::px(4));
     query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(42));
@@ -82,7 +83,7 @@ class FilmixCard : public tessera::Card {
       return;
     }
     if (page_ == Page::RESULTS) {
-      const int row = (point.y - ui::px(58)) / result_step_;
+      const int row = (point.y - ui::px(58)) / std::max(1, result_step_);
       if (row >= 0 && row < static_cast<int>(results_.size())) choose_result(row);
       return;
     }
@@ -286,7 +287,6 @@ class FilmixCard : public tessera::Card {
     selected_url_ = results_[index].url;
     selected_title_ = results_[index].title;
     translations_.clear();
-    devices_asked_ = devices_asked_;
     movie_asked_ = ask("movie", selected_url_);
     note_text_ = plugin_->text("loading");
     page_ = Page::OPTIONS;
@@ -351,7 +351,7 @@ class FilmixCard : public tessera::Card {
       lv_obj_clear_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
       lv_obj_clear_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
       ui::set_text(query_label_, query_.empty() ? "_" : query_);
-      ui::set_text(keyboard_, "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\n⌫                 SPACE              SEARCH");
+      ui::set_text(keyboard_, "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\nDEL                 SPACE              SEARCH");
     } else if (page_ == Page::RESULTS) {
       for (int i = 0; i < static_cast<int>(results_.size()) && i < MAX_RESULTS; ++i) {
         lv_obj_clear_flag(result_rows_[i], LV_OBJ_FLAG_HIDDEN);
