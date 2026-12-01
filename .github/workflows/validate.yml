@@ -1,0 +1,58 @@
+name: Validate Filmix and Tessera plugin
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  addon:
+    name: Node add-on syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        working-directory: addon/filmix_dlna
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        working-directory: addon/filmix_dlna
+        run: |
+          node --check src/server.js
+          node --check src/filmix-auth.js
+          node --check src/filmix-player.js
+
+  home-assistant-integration:
+    name: Home Assistant integration syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Compile integration
+        run: python -m compileall -q custom_components/filmix_dlna
+      - name: Validate JSON
+        run: |
+          python -m json.tool custom_components/filmix_dlna/manifest.json > /dev/null
+          python -m json.tool custom_components/filmix_dlna/strings.json > /dev/null
+          python -m json.tool tessera-plugin/translations/en.json > /dev/null
+          python -m json.tool tessera-plugin/translations/ru.json > /dev/null
+
+  tessera-plugin:
+    name: Tessera plugin manifest and code checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: MaxGramser/tessera-plugins
+          path: .tessera-plugins
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install checker dependency
+        run: python -m pip install pyyaml
+      - name: Check plugin
+        run: python .tessera-plugins/tools/check.py "$GITHUB_WORKSPACE/tessera-plugin"
