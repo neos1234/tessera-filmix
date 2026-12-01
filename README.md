@@ -31,7 +31,7 @@ If HACS does not show the integration immediately, reload the HACS integrations 
 
 1. Open **Settings → Devices & services → Add integration**.
 2. Search for **Filmix DLNA**.
-3. Enter the add-on URL (for example `http://192.168.1.20:8099`) and the same API key configured in the add-on.
+3. Enter the add-on URL (for example `http://192.168.1.99:8099`) and the same API key configured in the add-on.
 
 ### 4. Install the Tessera plugin
 
