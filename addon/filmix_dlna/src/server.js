@@ -1,4 +1,6 @@
 import express from "express";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import ssdpPackage from "node-ssdp";
@@ -38,6 +40,9 @@ const filmixAuth = new FilmixAuthClient({
 });
 
 app.use(express.json({ limit: "256kb" }));
+const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../public");
+app.use(express.static(publicDir));
+app.get("/", (_req, res) => res.sendFile(path.join(publicDir, "index.html")));
 
 const apiKey = String(process.env.API_KEY || "");
 app.use("/api", (req, res, next) => {
@@ -188,7 +193,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.0",
+    version: "0.4.3",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
