@@ -16,7 +16,7 @@ function responseCookies(headers) {
 export class FilmixAuthClient {
   constructor({ baseUrl, login, password, fetchImpl = fetch }) {
     const parsed = new URL(baseUrl);
-    if (!/^https?:$/.test(parsed.protocol) || !/(^|\.)filmix\./i.test(parsed.hostname)) {
+    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !moviePath) {
       throw new Error("Filmix base URL must use an official Filmix host");
     }
     this.baseUrl = parsed.origin;
@@ -66,13 +66,13 @@ export class FilmixAuthClient {
 
   async getPlayerDataForUrl(pageUrl) {
     const page = new URL(String(pageUrl || ""));
-    const moviePath = page.pathname.match(/(?:^|\\/)(\\d+)-[^/]+\\.html\\/?$/i);
-    if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) || !moviePath) {
+    const moviePath = page.pathname.match(/(?:^|\/)(\d+)-[^/]+\.html\/?$/i);
+    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !moviePath) {
       throw new Error("A valid Filmix movie or series page URL is required");
     }
     // Filmix search links may include a trailing slash; canonicalize the page URL
     // before using it as the player-data referer.
-    page.pathname = page.pathname.replace(/\\/$/, "");
+    page.pathname = page.pathname.replace(/\/$/, "");
     await this.ensureAuthenticated();
     const postId = moviePath[1];
     const body = new URLSearchParams({ post_id: postId, showfull: "true" });
@@ -118,7 +118,7 @@ export class FilmixAuthClient {
     for (const match of anchors) {
       let page;
       try { page = new URL(match[2].replace(/&amp;/g, "&"), this.baseUrl); } catch { continue; }
-      if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) ||
+    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !moviePath) {
           !/\/\d+-[^/]+\.html$/i.test(page.pathname)) continue;
       page.search = "";
       page.hash = "";
