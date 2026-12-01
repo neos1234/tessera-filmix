@@ -63,7 +63,8 @@ class FilmixCard : public tessera::Card {
     note_ = make_label(Font::BODY, 0, ui::line_height(Font::TITLE) + ui::px(4));
     query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(42));
     keyboard_ = make_label(Font::BODY, 0, ui::px(86));
-    keyboard_row_height_ = std::max(ui::px(32), height_ / 8);
+    const int keyboard_space = std::max(ui::px(80), height_ - ui::px(90));
+    keyboard_row_height_ = std::max(ui::px(20), std::min(ui::px(38), keyboard_space / 4));
     lv_obj_set_style_text_line_space(
         keyboard_, std::max(0, keyboard_row_height_ - ui::line_height(Font::BODY)), 0);
     voice_ = make_label(Font::BODY_LARGE, 0, ui::px(58));
@@ -222,8 +223,7 @@ class FilmixCard : public tessera::Card {
 
     if (reply == series_asked_) {
       series_asked_ = 0;
-      // This beta screen UI is movie-first. Keep the result visible and explain that episodic selection is the next
-      // interface step rather than offering a misleading Play button.
+      // A series response contains translations, seasons, episodes and per-episode qualities.
       if (message["ok"] | false) {
         parse_series(message["result"].as<JsonObjectConst>());
         if (!translations_.empty()) {
