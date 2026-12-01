@@ -1,3 +1,5 @@
+import iconv from "iconv-lite";
+
 function cookiePair(line) {
   const first = String(line || "").split(";")[0];
   const index = first.indexOf("=");
@@ -84,7 +86,7 @@ export class FilmixAuthClient {
     });
     const bytes = Buffer.from(await response.arrayBuffer());
     if (!response.ok) throw new Error("Filmix player-data returned HTTP " + response.status);
-    const text = new TextDecoder("windows-1251").decode(bytes);
+    const text = iconv.decode(bytes, "win1251");
     let data;
     try { data = JSON.parse(text); } catch {
       this.authenticated = false;
@@ -106,7 +108,7 @@ export class FilmixAuthClient {
       headers: { Accept: "text/html,application/xhtml+xml" }
     });
     if (!response.ok) throw new Error("Filmix search returned HTTP " + response.status);
-    const html = new TextDecoder("windows-1251").decode(Buffer.from(await response.arrayBuffer()));
+    const html = iconv.decode(Buffer.from(await response.arrayBuffer()), "win1251");
     const results = [];
     const seen = new Set();
     const anchors = html.matchAll(/<a\b([^>]*?)href\s*=\s*["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi);
