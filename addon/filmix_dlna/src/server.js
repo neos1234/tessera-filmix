@@ -1,11 +1,17 @@
 import express from "express";
 import { Client as SsdpClient } from "node-ssdp";
+import { FilmixAuthClient } from "./filmix-auth.js";
 
 const app = express();
 const port = Number(process.env.PORT || 8099);
 const logLevel = process.env.LOG_LEVEL || "info";
 const renderers = new Map();
 let activeRenderer = null;
+const filmixAuth = new FilmixAuthClient({
+  baseUrl: process.env.FILMIX_BASE_URL || "https://filmix.gg",
+  login: process.env.FILMIX_LOGIN,
+  password: process.env.FILMIX_PASSWORD
+});
 
 app.use(express.json({ limit: "256kb" }));
 
@@ -32,6 +38,22 @@ app.get("/api/health", (_req, res) => {
     version: "0.1.0",
     rendererCount: renderers.size
   });
+});
+
+app.get("/api/filmix/status", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json(await filmixAuth.status());
+});
+
+app.post("/api/filmix/authenticate", async (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  try {
+    const result = await filmixAuth.authenticate(true);
+    res.json({ ok: true, ...result });
+  } catch (error) {
+    log("Filmix authentication failed:", error.message);
+    res.status(502).json({ ok: false, error: error.message });
+  }
 });
 
 app.get("/api/dlna/devices", (_req, res) => {
