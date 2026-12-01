@@ -1,8 +1,8 @@
+# Changelog
+
 ## 0.1.2 - 2026-12-01
 - Search with the Russian or English on-screen keyboard.
-- The card now supports movie and series episode selection.
-
-# Changelog
+- The card supports movie and series episode selection.
 
 ## 0.1.1 - 2026-12-01
 - Select a season and episode of a series, as well as a movie.
