@@ -178,6 +178,15 @@ async function callAvTransport(device, action, values = {}) {
   return responseText;
 }
 
+function describeFilmixPageUrl(value) {
+  try {
+    const parsed = new URL(String(value || ""));
+    return parsed.origin + parsed.pathname;
+  } catch {
+    return String(value || "<empty>").slice(0, 240);
+  }
+}
+
 function buildDidlMetadata({ title, mimeType, mediaUrl }) {
   const safeTitle = xmlEscape(title || "Filmix video");
   const safeMime = xmlEscape(mimeType || "video/mp4");
@@ -242,7 +251,7 @@ app.get("/api/filmix/movie", async (req, res) => {
       options: listMovieOptions(playerData)
     });
   } catch (error) {
-    log("Filmix movie lookup failed:", error.message);
+    log("Filmix movie lookup failed for", describeFilmixPageUrl(pageUrl) + ":", error.message);
     res.status(502).json({ error: error.message });
   }
 });
@@ -255,7 +264,7 @@ app.get("/api/filmix/series", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ url: pageUrl, title: getMovieTitle(playerData), options });
   } catch (error) {
-    log("Filmix series lookup failed:", error.message);
+    log("Filmix series lookup failed for", describeFilmixPageUrl(pageUrl) + ":", error.message);
     res.status(502).json({ error: error.message });
   }
 });
