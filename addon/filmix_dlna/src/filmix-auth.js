@@ -63,12 +63,12 @@ export class FilmixAuthClient {
 
   async getPlayerDataForUrl(pageUrl) {
     const page = new URL(String(pageUrl || ""));
-    if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) ||
-        !/\\/\\d+-[^/]+\\.html$/i.test(page.pathname)) {
+    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) ||
+        !/\/\d+-[^/]+\.html$/i.test(page.pathname)) {
       throw new Error("A valid Filmix movie or series page URL is required");
     }
     await this.ensureAuthenticated();
-    const postId = page.pathname.match(/\\/(\\d+)-[^/]+\\.html$/i)[1];
+    const postId = page.pathname.match(/\/(\d+)-[^/]+\.html$/i)[1];
     const body = new URLSearchParams({ post_id: postId, showfull: "true" });
     const response = await this.request(this.baseUrl + "/api/movies/player-data?t=" + Date.now(), {
       method: "POST",
@@ -108,23 +108,23 @@ export class FilmixAuthClient {
     const html = new TextDecoder("windows-1251").decode(Buffer.from(await response.arrayBuffer()));
     const results = [];
     const seen = new Set();
-    const anchors = html.matchAll(/<a\\b([^>]*?)href\\s*=\\s*["']([^"']+)["']([^>]*)>([\\s\\S]*?)<\\/a>/gi);
+    const anchors = html.matchAll(/<a\b([^>]*?)href\s*=\s*["']([^"']+)["']([^>]*)>([\s\S]*?)<\/a>/gi);
     for (const match of anchors) {
       let page;
       try { page = new URL(match[2].replace(/&amp;/g, "&"), this.baseUrl); } catch { continue; }
-      if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) ||
-          !/\\/\\d+-[^/]+\\.html$/i.test(page.pathname)) continue;
+      if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) ||
+          !/\/\d+-[^/]+\.html$/i.test(page.pathname)) continue;
       page.search = "";
       page.hash = "";
       const canonical = page.toString();
       if (seen.has(canonical)) continue;
       seen.add(canonical);
       const attrs = match[1] + " " + match[3];
-      const titleAttr = attrs.match(/\\btitle\\s*=\\s*["']([^"']+)["']/i)?.[1];
+      const titleAttr = attrs.match(/\btitle\s*=\s*["']([^"']+)["']/i)?.[1];
       const title = String(titleAttr || match[4].replace(/<[^>]*>/g, " "))
         .replace(/&nbsp;/gi, " ").replace(/&amp;/g, "&")
         .replace(/&quot;/g, '"').replace(/&#0*39;/g, "'")
-        .replace(/\\s+/g, " ").trim();
+        .replace(/\s+/g, " ").trim();
       if (!title) continue;
       results.push({ title: title.slice(0, 240), url: canonical });
       if (results.length >= 30) break;
