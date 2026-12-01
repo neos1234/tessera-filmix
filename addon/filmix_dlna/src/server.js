@@ -1,4 +1,5 @@
 import express from "express";
+import { timingSafeEqual } from "node:crypto";
 import { Client as SsdpClient } from "node-ssdp";
 import { FilmixAuthClient } from "./filmix-auth.js";
 
@@ -14,6 +15,19 @@ const filmixAuth = new FilmixAuthClient({
 });
 
 app.use(express.json({ limit: "256kb" }));
+
+const apiKey = String(process.env.API_KEY || "");
+app.use("/api", (req, res, next) => {
+  if (req.path === "/health") return next();
+  if (!apiKey) return res.status(503).json({ error: "Set API key in add-on options before using the control API" });
+  const supplied = String(req.get("x-api-key") || req.get("authorization")?.replace(/^Bearer\s+/i, "") || "");
+  const expectedBuffer = Buffer.from(apiKey);
+  const suppliedBuffer = Buffer.from(supplied);
+  if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
+    return res.status(401).json({ error: "Invalid API key" });
+  }
+  next();
+});
 
 function log(...args) {
   if (["trace", "debug", "info"].includes(logLevel)) {
@@ -36,7 +50,8 @@ app.get("/api/health", (_req, res) => {
     ok: true,
     service: "tessera-filmix-dlna",
     version: "0.1.0",
-    rendererCount: renderers.size
+    rendererCount: renderers.size,
+    filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
   });
 });
 
