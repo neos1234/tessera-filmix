@@ -3,7 +3,7 @@ import { timingSafeEqual, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import { Client as SsdpClient } from "node-ssdp";
 import { FilmixAuthClient } from "./filmix-auth.js";
-import { getMovieTitle, listMovieOptions, chooseMovieVariant, inferMimeType } from "./filmix-player.js";
+import { getMovieTitle, getMovieCandidates, listMovieOptions, chooseMovieVariant, inferMimeType } from "./filmix-player.js";
 
 const app = express();
 const port = Number(process.env.PORT || 8099);
@@ -217,14 +217,7 @@ app.post("/api/filmix/play", async (req, res) => {
   const translation = String(req.body?.translation || "");
   try {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
-    const selected = chooseMovieVariant(listMovieOptions(playerData).map((option) => {
-      const match = playerData.message.translations.video[option.translation];
-      return { translationName: option.translation, variants: option.qualities.map((q) => {
-        const decoded = decodeFilmixValue(match);
-        const variant = decoded.split(",").map((part) => part.trim()).find((part) => part.startsWith("[" + q + "]"));
-        return { quality: q, url: variant ? variant.slice(variant.indexOf("]") + 1) : "" };
-      }).filter((variant) => variant.url) };
-    }), { quality, translation });
+    const selected = chooseMovieVariant(getMovieCandidates(playerData), { quality, translation });
     if (!selected?.variant?.url) return res.status(404).json({ error: "No playable source found for requested translation and quality" });
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
@@ -292,20 +285,6 @@ app.get("/api/filmix/stream/:token", async (req, res) => {
     log("Filmix stream proxy failed:", error.message);
   }
 });
-
-function decodeFilmixValue(value) {
-  const source = String(value || "");
-  if (!source.startsWith("#2")) return source;
-  const keys = ["2owKDUoGzsuLNEyhNx", "19n1iKBr89ubskS5zT", "IDaBt08C9Wf7lYr0eH", "lNjI9V5U1gMnsxt4Qr", "o9wPt0ii42GWeS7L7A"];
-  let payload = source.slice(2);
-  for (let index = 4; index >= 0; index -= 1) {
-    const encoded = Buffer.from(encodeURIComponent(keys[index]).replace(/%([0-9A-F]{2})/g, (_m, code) => String.fromCharCode(parseInt(code, 16))), "binary").toString("base64");
-    payload = payload.split(":<:" + encoded).join("");
-  }
-  const binary = Buffer.from(payload, "base64").toString("binary");
-  const percent = binary.split("").map((char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-  try { return decodeURIComponent(percent); } catch { return ""; }
-}
 
 setInterval(() => {
   const now = Date.now();
