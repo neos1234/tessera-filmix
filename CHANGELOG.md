@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7 - 2026-12-01
+- Lower the required plugin API to 0.24; Filmix uses no API features introduced after 0.24, allowing the stable Tessera app to build it.
+
+
 ## 0.1.6 - 2026-12-01
 - Target Tessera firmware 0.69.0 (plugin API 0.29); remove the redundant ESPHome minimum that blocked older screen profiles.
 
