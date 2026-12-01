@@ -1,7 +1,8 @@
 import express from "express";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
-import { Client as SsdpClient } from "node-ssdp";
+import ssdpPackage from "node-ssdp";
+const { Client: SsdpClient } = ssdpPackage;
 import { ProxyAgent } from "undici";
 import { FilmixAuthClient } from "./filmix-auth.js";
 import { getMovieTitle, getMovieCandidates, listMovieOptions, chooseMovieVariant, getSeriesOptions, resolveSeriesEpisode, inferMimeType } from "./filmix-player.js";
