@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.3 - 2026-12-01
+- Pause, resume and stop playback from the Tessera screen.
+
 ## 0.1.2 - 2026-12-01
 - Search with the Russian or English on-screen keyboard.
 - The card supports movie and series episode selection.
