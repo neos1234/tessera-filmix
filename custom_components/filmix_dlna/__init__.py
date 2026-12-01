@@ -66,6 +66,11 @@ class FilmixClient:
     async def command(self, data: dict):
         command = data["command"]
         url = data.get("url", "")
+        if command in ("movie", "series", "play_movie", "play_episode"):
+            _LOGGER.warning(
+                "Filmix command received: command=%s url_length=%d url=%r",
+                command, len(url), url
+            )
         if command == "search":
             result = await self.request("GET", "/api/filmix/search", params={"q": data.get("query", "")})
             return {"results": (result.get("results") or [])[:6]}
