@@ -39,10 +39,15 @@ function normalizeUrl(value) {
 function parseVariants(value) {
   const variants = [];
   for (const chunk of String(value || "").split(",").map((part) => part.trim()).filter(Boolean)) {
-    const match = chunk.match(/^\[(\d+)\](https?:\/\/\S+)$/i);
+    // Filmix uses labels such as [480p], [720p], and [1080p], not just [480].
+    // Match the complete label, then parse its leading numeric quality like the
+    // reference Filmix API implementation does.
+    const match = chunk.match(/^\[([^\]]+)\](https?:\/\/\S+)$/i);
     if (!match) continue;
+    const quality = Number.parseInt(match[1], 10);
+    if (!Number.isFinite(quality) || quality <= 0) continue;
     const url = normalizeUrl(match[2]);
-    if (url) variants.push({ quality: Number(match[1]), url });
+    if (url) variants.push({ quality, url });
   }
   return variants.sort((a, b) => a.quality - b.quality);
 }
