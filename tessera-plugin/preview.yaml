@@ -1,4 +1,21 @@
 tiles:
-  - plugin: filmix.browse
+  - tile: browse
+    name: Filmix
     options: {}
-    data: {}
+
+commands:
+  "call_service:filmix_dlna.command":
+    results:
+      - { title: "The Matrix", url: "https://filmix.gg/123-matrix.html" }
+      - { title: "Interstellar", url: "https://filmix.gg/456-interstellar.html" }
+    title: "The Matrix"
+    options:
+      - translation: "Русский"
+        qualities: [480, 720, 1080]
+      - translation: "English"
+        qualities: [720, 1080]
+    devices:
+      - { id: "uuid:preview-tv", name: "Living room TV" }
+
+cards:
+  - { card: browse }
