@@ -353,8 +353,11 @@ class FilmixCard : public tessera::Card {
   }
 
   void render() {
-    ui::set_text(header_, page_ == Page::SEARCH ? plugin_->text("search_prompt") :
-                 page_ == Page::RESULTS ? plugin_->text("choose_result") : selected_title_);
+    std::string heading;
+    if (page_ == Page::SEARCH) heading = plugin_->text("search_prompt");
+    else if (page_ == Page::RESULTS) heading = plugin_->text("choose_result");
+    else heading = selected_title_;
+    ui::set_text(header_, heading);
     ui::set_text(note_, note_text_);
     for (auto *row : result_rows_) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
