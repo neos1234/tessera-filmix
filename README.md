@@ -33,12 +33,14 @@ The controller fetches each renderer's UPnP device description from its LAN addr
 
 All control endpoints require the add-on API key. The media stream URL is the exception: it contains a cryptographically random, time-limited bearer token so a TV can request the video without custom headers.
 
-- \`GET /api/filmix/search?q=matrix\` — search Filmix and return matching movie/series page URLs.
-- \`GET /api/filmix/movie?url=<filmix-page-url>\` — return the title, available voice translations and quality options.
-- \`POST /api/filmix/play\` — body: \`{ "url": "https://filmix.../123-title.html", "quality": "max", "translation": "..." }\`; resolves a source and returns a local \`playbackUrl\`.
-- \`GET /api/filmix/stream/<token>\` — streams the selected source to the renderer and forwards HTTP Range requests. Tokens expire after 30 minutes.
+- `GET /api/filmix/search?q=matrix` — search Filmix and return matching movie/series page URLs.
+- `GET /api/filmix/movie?url=<filmix-page-url>` — return a movie title, voice translations and quality options.
+- `GET /api/filmix/series?url=<filmix-page-url>` — return series translations, seasons, episodes and available qualities.
+- `POST /api/filmix/play` — body: `{ "url": "https://filmix.../123-title.html", "quality": "max", "translation": "..." }`; resolves a movie source and returns a local `playbackUrl`.
+- `POST /api/filmix/play-episode` — body: `{ "url": "https://filmix.../123-title.html", "season": 1, "episode": 2, "quality": "max", "translation": "..." }`; returns a local stream URL for a series episode.
+- `GET /api/filmix/stream/<token>` — streams the selected source to the renderer and forwards HTTP Range requests. Tokens expire after 30 minutes.
 
-To start playback, pass the returned \`playbackUrl\` to \`POST /api/dlna/play\` together with the selected \`deviceId\` and title. The TV accesses the add-on's LAN address directly. The add-on keeps Filmix cookies server-side and does not send them to unrelated media hosts.
+To start playback, pass the returned `playbackUrl` to `POST /api/dlna/play` together with the selected `deviceId` and title. The TV accesses the add-on's LAN address directly. The add-on keeps Filmix cookies server-side and does not send them to unrelated media hosts.
 
 The current Filmix search uses the site's DLE search page and extracts standard Filmix movie/series links. If Filmix changes its markup or requires an anti-bot challenge, search/authentication may need adjustment. Source decoding follows the PlayerJS format used by the companion Filmix API project. Set `public_base_url` in the add-on options to the Home Assistant host LAN address and add-on port (for example `http://192.168.1.20:8099`) so the TV receives a reachable stream URL. Leave it empty only if the API request's Host header is already the direct LAN add-on address.
 
