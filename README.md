@@ -84,7 +84,7 @@ Implemented in the current scaffold:
 4. Filmix username/password authentication endpoint.
 5. API-key protection for local control endpoints.
 
-Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, HTTP proxy support for Filmix and media upstream requests, and UPnP AVTransport control. Still to implement: the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
+Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, HTTP proxy support for Filmix and media upstream requests, UPnP AVTransport control, a Home Assistant service integration, and a first beta Tessera screen plugin for movie search and casting. Still to implement: series episode selection in the screen UI and end-to-end hardware verification. The plugin and renderer have not yet been tested on the JC4880P443C.
 
 ## Installation
 
