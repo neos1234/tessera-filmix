@@ -1,12 +1,16 @@
 import express from "express";
-import { timingSafeEqual } from "node:crypto";
+import { timingSafeEqual, randomBytes } from "node:crypto";
+import { Readable } from "node:stream";
 import { Client as SsdpClient } from "node-ssdp";
 import { FilmixAuthClient } from "./filmix-auth.js";
+import { getMovieTitle, listMovieOptions, chooseMovieVariant, inferMimeType } from "./filmix-player.js";
 
 const app = express();
 const port = Number(process.env.PORT || 8099);
 const logLevel = process.env.LOG_LEVEL || "info";
 const renderers = new Map();
+const filmixStreams = new Map();
+const FILMIX_STREAM_TTL_MS = 30 * 60 * 1000;
 let activeRendererId = null;
 const filmixAuth = new FilmixAuthClient({
   baseUrl: process.env.FILMIX_BASE_URL || "https://filmix.gg",
@@ -18,7 +22,7 @@ app.use(express.json({ limit: "256kb" }));
 
 const apiKey = String(process.env.API_KEY || "");
 app.use("/api", (req, res, next) => {
-  if (req.path === "/health") return next();
+  if (req.path === "/health" || /^\\/filmix\\/stream\\/[a-f0-9]{64}$/.test(req.path)) return next();
   if (!apiKey) return res.status(503).json({ error: "Set API key in add-on options before using the control API" });
   const supplied = String(req.get("x-api-key") || req.get("authorization")?.replace(/^Bearer\\s+/i, "") || "");
   const expectedBuffer = Buffer.from(apiKey);
@@ -154,7 +158,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.2.0",
+    version: "0.3.0",
     rendererCount: renderers.size,
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
   });
@@ -174,6 +178,141 @@ app.post("/api/filmix/authenticate", async (_req, res) => {
     res.status(502).json({ ok: false, error: error.message });
   }
 });
+
+
+app.get("/api/filmix/search", async (req, res) => {
+  const query = String(req.query.q || "").trim();
+  if (query.length < 2 || query.length > 120) {
+    return res.status(400).json({ error: "q must contain 2 to 120 characters" });
+  }
+  try {
+    const results = await filmixAuth.search(query);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ query, results });
+  } catch (error) {
+    log("Filmix search failed:", error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.get("/api/filmix/movie", async (req, res) => {
+  const pageUrl = String(req.query.url || "");
+  try {
+    const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      url: pageUrl,
+      title: getMovieTitle(playerData),
+      options: listMovieOptions(playerData)
+    });
+  } catch (error) {
+    log("Filmix movie lookup failed:", error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.post("/api/filmix/play", async (req, res) => {
+  const pageUrl = String(req.body?.url || "");
+  const quality = String(req.body?.quality || "max");
+  const translation = String(req.body?.translation || "");
+  try {
+    const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    const selected = chooseMovieVariant(listMovieOptions(playerData).map((option) => {
+      const match = playerData.message.translations.video[option.translation];
+      return { translationName: option.translation, variants: option.qualities.map((q) => {
+        const decoded = decodeFilmixValue(match);
+        const variant = decoded.split(",").map((part) => part.trim()).find((part) => part.startsWith("[" + q + "]"));
+        return { quality: q, url: variant ? variant.slice(variant.indexOf("]") + 1) : "" };
+      }).filter((variant) => variant.url) };
+    }), { quality, translation });
+    if (!selected?.variant?.url) return res.status(404).json({ error: "No playable source found for requested translation and quality" });
+    const token = randomBytes(32).toString("hex");
+    const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
+    filmixStreams.set(token, {
+      mediaUrl: selected.variant.url,
+      referer: pageUrl,
+      mimeType: inferMimeType(selected.variant.url),
+      expiresAt
+    });
+    const playbackUrl = req.protocol + "://" + req.get("host") + "/api/filmix/stream/" + token;
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      ok: true,
+      title: getMovieTitle(playerData),
+      translation: selected.candidate.translationName,
+      quality: selected.variant.quality,
+      mimeType: inferMimeType(selected.variant.url),
+      playbackUrl,
+      expiresAt: new Date(expiresAt).toISOString()
+    });
+  } catch (error) {
+    log("Filmix source resolution failed:", error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.get("/api/filmix/stream/:token", async (req, res) => {
+  const entry = filmixStreams.get(String(req.params.token || ""));
+  if (!entry || entry.expiresAt <= Date.now()) {
+    filmixStreams.delete(String(req.params.token || ""));
+    return res.status(404).json({ error: "Playback link expired; request a new one" });
+  }
+  try {
+    const source = new URL(entry.mediaUrl);
+    const baseHost = new URL(process.env.FILMIX_BASE_URL || "https://filmix.gg").hostname;
+    const headers = {
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
+      "Referer": entry.referer
+    };
+    if (req.headers.range) headers.Range = req.headers.range;
+    if (source.hostname === baseHost || source.hostname.endsWith("." + baseHost)) {
+      if (filmixAuth.cookieHeader) headers.Cookie = filmixAuth.cookieHeader;
+    }
+    const controller = new AbortController();
+    res.on("close", () => {
+      if (!res.writableEnded) controller.abort();
+    });
+    const upstream = await fetch(entry.mediaUrl, {
+      headers,
+      redirect: "follow",
+      signal: controller.signal
+    });
+    res.status(upstream.status);
+    for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control", "etag", "last-modified"]) {
+      const value = upstream.headers.get(name);
+      if (value) res.setHeader(name, value);
+    }
+    if (!res.hasHeader("content-type")) res.setHeader("Content-Type", entry.mimeType);
+    res.setHeader("Cache-Control", "no-store");
+    if (!upstream.body) return res.end();
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (error) {
+    if (!res.headersSent) res.status(502).json({ error: "Upstream media request failed" });
+    else res.end();
+    log("Filmix stream proxy failed:", error.message);
+  }
+});
+
+function decodeFilmixValue(value) {
+  const source = String(value || "");
+  if (!source.startsWith("#2")) return source;
+  const keys = ["2owKDUoGzsuLNEyhNx", "19n1iKBr89ubskS5zT", "IDaBt08C9Wf7lYr0eH", "lNjI9V5U1gMnsxt4Qr", "o9wPt0ii42GWeS7L7A"];
+  let payload = source.slice(2);
+  for (let index = 4; index >= 0; index -= 1) {
+    const encoded = Buffer.from(encodeURIComponent(keys[index]).replace(/%([0-9A-F]{2})/g, (_m, code) => String.fromCharCode(parseInt(code, 16))), "binary").toString("base64");
+    payload = payload.split(":<:" + encoded).join("");
+  }
+  const binary = Buffer.from(payload, "base64").toString("binary");
+  const percent = binary.split("").map((char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
+  try { return decodeURIComponent(percent); } catch { return ""; }
+}
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [token, item] of filmixStreams) {
+    if (item.expiresAt <= now) filmixStreams.delete(token);
+  }
+}, 60_000).unref();
 
 app.get("/api/dlna/devices", (_req, res) => {
   res.json({ devices: [...renderers.values()].map(publicRenderer) });
