@@ -19,7 +19,7 @@ STEP_USER_DATA_SCHEMA = vol.Schema(
 
 async def validate_input(hass: HomeAssistant, data: dict) -> dict:
     parsed = urlparse(data[CONF_BASE_URL])
-    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+    if (parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password\n            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
         raise ValueError("invalid_url")
     base_url = data[CONF_BASE_URL].rstrip("/")
     session = async_get_clientsession(hass)
