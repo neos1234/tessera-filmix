@@ -118,8 +118,7 @@ export class FilmixAuthClient {
     for (const match of anchors) {
       let page;
       try { page = new URL(match[2].replace(/&amp;/g, "&"), this.baseUrl); } catch { continue; }
-    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !moviePath) {
-          !/\/\d+-[^/]+\.html$/i.test(page.pathname)) continue;
+      if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !/\/\d+-[^/]+\.html\/?$/i.test(page.pathname)) continue;
       page.search = "";
       page.hash = "";
       const canonical = page.toString();
