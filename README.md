@@ -29,6 +29,19 @@ All endpoints below except `/api/health` require the configured API key in the `
 
 The controller fetches each renderer's UPnP device description from its LAN address and discovers its AVTransport control URL. SSDP and TV control traffic stay on the local network; the Filmix HTTP proxy setting is separate. The media URL must be reachable by the TV itself (not merely by the Tessera panel).
 
+## Filmix catalogue and playback API
+
+All control endpoints require the add-on API key. The media stream URL is the exception: it contains a cryptographically random, time-limited bearer token so a TV can request the video without custom headers.
+
+- \`GET /api/filmix/search?q=matrix\` — search Filmix and return matching movie/series page URLs.
+- \`GET /api/filmix/movie?url=<filmix-page-url>\` — return the title, available voice translations and quality options.
+- \`POST /api/filmix/play\` — body: \`{ "url": "https://filmix.../123-title.html", "quality": "max", "translation": "..." }\`; resolves a source and returns a local \`playbackUrl\`.
+- \`GET /api/filmix/stream/<token>\` — streams the selected source to the renderer and forwards HTTP Range requests. Tokens expire after 30 minutes.
+
+To start playback, pass the returned \`playbackUrl\` to \`POST /api/dlna/play\` together with the selected \`deviceId\` and title. The TV accesses the add-on's LAN address directly. The add-on keeps Filmix cookies server-side and does not send them to unrelated media hosts.
+
+The current Filmix search uses the site's DLE search page and extracts standard Filmix movie/series links. If Filmix changes its markup or requires an anti-bot challenge, search/authentication may need adjustment. Source decoding follows the PlayerJS format used by the companion Filmix API project.
+
 ## Filmix account authentication
 
 The add-on uses Filmix username/password authentication. Enter credentials in the add-on configuration page; they are passed to the backend as environment variables and are never sent to the Tessera browser UI. Set a long random `api_key` in the same options page: every control endpoint requires it in the `X-API-Key` header or as a Bearer token. `/api/health` is the only unauthenticated endpoint.
@@ -49,7 +62,7 @@ Implemented in the current scaffold:
 4. Filmix username/password authentication endpoint.
 5. API-key protection for local control endpoints.
 
-Still to implement: Filmix catalogue/search and media stream URLs, proxy configuration for Filmix requests, and the Tessera UI plugin. Hardware playback and renderer compatibility have not yet been tested.
+Implemented: Filmix DLE search, movie/series source and quality discovery, temporary local stream URLs with HTTP Range proxying, and UPnP AVTransport control. Still to implement: proxy configuration for Filmix upstream requests and the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
 
 ## Installation
 
