@@ -1,6 +1,6 @@
 id: filmix
-version: 0.1.6
-api: "0.29"
+version: 0.1.7
+api: "0.24"
 icon: movie-open
 maintainer: neos1234
 license: MIT
