@@ -40,7 +40,7 @@ All control endpoints require the add-on API key. The media stream URL is the ex
 
 To start playback, pass the returned \`playbackUrl\` to \`POST /api/dlna/play\` together with the selected \`deviceId\` and title. The TV accesses the add-on's LAN address directly. The add-on keeps Filmix cookies server-side and does not send them to unrelated media hosts.
 
-The current Filmix search uses the site's DLE search page and extracts standard Filmix movie/series links. If Filmix changes its markup or requires an anti-bot challenge, search/authentication may need adjustment. Source decoding follows the PlayerJS format used by the companion Filmix API project.
+The current Filmix search uses the site's DLE search page and extracts standard Filmix movie/series links. If Filmix changes its markup or requires an anti-bot challenge, search/authentication may need adjustment. Source decoding follows the PlayerJS format used by the companion Filmix API project. Set `public_base_url` in the add-on options to the Home Assistant host LAN address and add-on port (for example `http://192.168.1.20:8099`) so the TV receives a reachable stream URL. Leave it empty only if the API request's Host header is already the direct LAN add-on address.
 
 ## Filmix account authentication
 
@@ -70,4 +70,4 @@ This repository is intended to be added to Home Assistant as an add-on repositor
 
 ## Configuration
 
-Credentials and cookies must be entered in the add-on options, not committed to Git. Never publish Filmix cookies, passwords, or playback tokens.
+Set `public_base_url` to the LAN address the TV can reach, for example `http://192.168.1.20:8099`. Credentials and cookies must be entered in the add-on options, not committed to Git. Never publish Filmix cookies, passwords, or playback tokens.
