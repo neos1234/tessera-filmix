@@ -27,7 +27,7 @@ All endpoints below except `/api/health` require the configured API key in the `
 - `POST /api/dlna/stop` — stops playback.
 - `GET /api/dlna/status?deviceId=...` — reads UPnP transport state.
 
-The controller fetches each renderer's UPnP device description from its LAN address and discovers its AVTransport control URL. SSDP and TV control traffic stay on the local network; the Filmix HTTP proxy setting is separate. The media URL must be reachable by the TV itself (not merely by the Tessera panel).
+The controller fetches each renderer's UPnP device description from its LAN address and discovers its AVTransport control URL. SSDP and TV control traffic stay on the local network; the HTTP proxy is used only for Filmix and upstream media HTTP requests. The media URL must be reachable by the TV itself (not merely by the Tessera panel).
 
 ## Filmix catalogue and playback API
 
@@ -43,6 +43,10 @@ All control endpoints require the add-on API key. The media stream URL is the ex
 To start playback, pass the returned `playbackUrl` to `POST /api/dlna/play` together with the selected `deviceId` and title. The TV accesses the add-on's LAN address directly. The add-on keeps Filmix cookies server-side and does not send them to unrelated media hosts.
 
 The current Filmix search uses the site's DLE search page and extracts standard Filmix movie/series links. If Filmix changes its markup or requires an anti-bot challenge, search/authentication may need adjustment. Source decoding follows the PlayerJS format used by the companion Filmix API project. Set `public_base_url` in the add-on options to the Home Assistant host LAN address and add-on port (for example `http://192.168.1.20:8099`) so the TV receives a reachable stream URL. Leave it empty only if the API request's Host header is already the direct LAN add-on address.
+
+## HTTP proxy
+
+The add-on routes Filmix authentication, search, player-data requests, series playlist requests and upstream media streaming through the configured HTTP proxy. Set `http_proxy` to `http://192.168.1.139:10808`. This is an HTTP proxy URL; SOCKS5 is not used. Local SSDP multicast, UPnP control requests and the TV-to-add-on media connection remain direct on the LAN.
 
 ## Filmix account authentication
 
@@ -64,7 +68,7 @@ Implemented in the current scaffold:
 4. Filmix username/password authentication endpoint.
 5. API-key protection for local control endpoints.
 
-Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, and UPnP AVTransport control. Still to implement: proxy configuration for Filmix upstream requests and the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
+Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, HTTP proxy support for Filmix and media upstream requests, and UPnP AVTransport control. Still to implement: the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
 
 ## Installation
 
