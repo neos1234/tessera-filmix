@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.4 - 2026-12-01
+- Improve keyboard spacing for compact screens.
+
 ## 0.1.3 - 2026-12-01
 - Pause, resume and stop playback from the Tessera screen.
 
