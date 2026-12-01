@@ -3,7 +3,7 @@ import { timingSafeEqual, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import { Client as SsdpClient } from "node-ssdp";
 import { FilmixAuthClient } from "./filmix-auth.js";
-import { getMovieTitle, getMovieCandidates, listMovieOptions, chooseMovieVariant, inferMimeType } from "./filmix-player.js";
+import { getMovieTitle, getMovieCandidates, listMovieOptions, chooseMovieVariant, getSeriesOptions, resolveSeriesEpisode, inferMimeType } from "./filmix-player.js";
 
 const app = express();
 const port = Number(process.env.PORT || 8099);
@@ -207,6 +207,59 @@ app.get("/api/filmix/movie", async (req, res) => {
     });
   } catch (error) {
     log("Filmix movie lookup failed:", error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.get("/api/filmix/series", async (req, res) => {
+  const pageUrl = String(req.query.url || "");
+  try {
+    const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    const options = await getSeriesOptions(playerData);
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ url: pageUrl, title: getMovieTitle(playerData), options });
+  } catch (error) {
+    log("Filmix series lookup failed:", error.message);
+    res.status(502).json({ error: error.message });
+  }
+});
+
+app.post("/api/filmix/play-episode", async (req, res) => {
+  const pageUrl = String(req.body?.url || "");
+  const season = Number.parseInt(String(req.body?.season || ""), 10);
+  const episode = Number.parseInt(String(req.body?.episode || ""), 10);
+  const quality = String(req.body?.quality || "max");
+  const translation = String(req.body?.translation || "");
+  if (!Number.isInteger(season) || season < 1 || !Number.isInteger(episode) || episode < 1) {
+    return res.status(400).json({ error: "Positive season and episode numbers are required" });
+  }
+  try {
+    const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    const selected = await resolveSeriesEpisode(playerData, { season, episode, quality, translation });
+    if (!selected?.variant?.url) return res.status(404).json({ error: "Requested series episode or quality is not available" });
+    const token = randomBytes(32).toString("hex");
+    const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
+    filmixStreams.set(token, {
+      mediaUrl: selected.variant.url,
+      referer: pageUrl,
+      mimeType: inferMimeType(selected.variant.url),
+      expiresAt
+    });
+    const playbackUrl = req.protocol + "://" + req.get("host") + "/api/filmix/stream/" + token;
+    res.setHeader("Cache-Control", "no-store");
+    res.json({
+      ok: true,
+      title: getMovieTitle(playerData) + " — S" + season + "E" + episode,
+      translation: selected.translation,
+      season,
+      episode,
+      quality: selected.variant.quality,
+      mimeType: inferMimeType(selected.variant.url),
+      playbackUrl,
+      expiresAt: new Date(expiresAt).toISOString()
+    });
+  } catch (error) {
+    log("Filmix episode source resolution failed:", error.message);
     res.status(502).json({ error: error.message });
   }
 });
