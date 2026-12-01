@@ -233,6 +233,8 @@ class FilmixCard : public tessera::Card {
           Result result;
           result.title = item["title"] | "";
           result.url = item["url"] | "";
+          ESP_LOGI(TAG, "Search result URL length=%u value=%s",
+                   static_cast<unsigned>(result.url.size()), result.url.c_str());
           if (!result.title.empty() && !result.url.empty()) results_.push_back(result);
           if (results_.size() >= MAX_RESULTS) break;
         }
@@ -363,6 +365,8 @@ class FilmixCard : public tessera::Card {
     request["ask"] = "call_service:filmix_dlna.command";
     request["data"]["command"] = command;
     if (!url.empty()) request["data"]["url"] = url;
+    ESP_LOGI(TAG, "Sending command=%s URL length=%u value=%s", command,
+             static_cast<unsigned>(url.size()), url.c_str());
     return tessera::send(plugin_, request.as<JsonObjectConst>());
   }
 
@@ -442,6 +446,8 @@ class FilmixCard : public tessera::Card {
     if (index < 0 || index >= static_cast<int>(results_.size())) return;
     selected_url_ = results_[index].url;
     selected_title_ = results_[index].title;
+    ESP_LOGI(TAG, "Selected Filmix URL length=%u value=%s",
+             static_cast<unsigned>(selected_url_.size()), selected_url_.c_str());
     translations_.clear();
     movie_asked_ = ask("movie", selected_url_);
     note_text_ = plugin_->text("loading");
