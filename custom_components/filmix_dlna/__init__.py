@@ -75,7 +75,8 @@ class FilmixClient:
             return await self.request("GET", "/api/filmix/series", params={"url": url})
         if command == "devices":
             await self.request("POST", "/api/dlna/discover", payload={})
-            await asyncio.sleep(2)
+            # SSDP responses can take a few seconds on Wi-Fi; allow discovery to finish before reading the cache.
+            await asyncio.sleep(5)
             result = await self.request("GET", "/api/dlna/devices")
             return {"devices": (result.get("devices") or [])[:8]}
         if command == "discover":
