@@ -31,4 +31,4 @@ Filmix receives requests needed to authenticate the account, search titles and r
 
 ## Limitations
 
-This is an early beta. The search interface and movie playback path are the first supported workflow. Series season/episode selection and renderer compatibility are being expanded. The Tessera plugin has not yet been built on the JC4880P443C hardware; actual screen support depends on the board profile available in your Tessera installation.
+This is an early beta. Movie and series selection, voice/quality selection and transport controls are implemented. Actual Filmix account compatibility, renderer behaviour and the complete firmware build still need testing on the target hardware. The Tessera plugin has not yet been built on the JC4880P443C hardware; actual screen support depends on the board profile available in your Tessera installation.
