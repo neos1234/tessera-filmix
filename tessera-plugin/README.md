@@ -23,7 +23,7 @@ The API key is stored by Home Assistant in the integration config entry. It is n
 
 ## Use
 
-Tap the Filmix tile. Search with the Russian or English on-screen keyboard, choose a movie or series, cycle through voice translation, season/episode (for series), quality and discovered DLNA renderers, then tap Play. After playback starts, use the Pause, Resume and Stop rows on the screen. The integration calls the add-on through the local network. Filmix requests and upstream media use the configured HTTP proxy; SSDP, UPnP and the TV's connection to the local stream remain on the LAN.
+Tap the Filmix tile. Search with the Russian or English on-screen keyboard, choose a movie or series, cycle through voice translation, season/episode (for series), quality and discovered DLNA renderers, then tap Play. If no TV is found, tap the TV row to retry DLNA discovery. After playback starts, use the Pause, Resume and Stop rows on the screen. Choosing New Search clears the previous query. The integration calls the add-on through the local network. Filmix requests and upstream media use the configured HTTP proxy; SSDP, UPnP and the TV's connection to the local stream remain on the LAN.
 
 ## Privacy
 
