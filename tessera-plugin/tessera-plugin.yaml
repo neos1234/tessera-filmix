@@ -1,6 +1,6 @@
 id: filmix
 version: 0.1.8
-api: "0.24"
+api: "0.28"
 icon: movie-open
 maintainer: neos1234
 license: MIT
@@ -12,7 +12,25 @@ attributes: [cloud]
 privacy: https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin#privacy
 
 permissions:
-  ha_commands: ["call_service:filmix_dlna.command"]
+  ha_commands:
+    - "call_service:filmix_dlna.command"
+    - "call_service:filmix_dlna.search"
+
+answers:
+  - command: "call_service:filmix_dlna.search"
+    fields:
+      title0: results[0].title
+      url0: { path: "results[0].url", as: url }
+      title1: results[1].title
+      url1: { path: "results[1].url", as: url }
+      title2: results[2].title
+      url2: { path: "results[2].url", as: url }
+      title3: results[3].title
+      url3: { path: "results[3].url", as: url }
+      title4: results[4].title
+      url4: { path: "results[4].url", as: url }
+      title5: results[5].title
+      url5: { path: "results[5].url", as: url }
 
 tiles:
   - id: browse
