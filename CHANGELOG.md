@@ -1,0 +1,23 @@
+# Changelog
+
+## 0.1.5 - 2026-12-01
+- Allow rediscovering DLNA renderers from the device selector when none are found.
+- Clear the previous search when returning from playback to start a new search.
+
+
+## 0.1.4 - 2026-12-01
+- Improve keyboard spacing for compact screens.
+
+## 0.1.3 - 2026-12-01
+- Pause, resume and stop playback from the Tessera screen.
+
+## 0.1.2 - 2026-12-01
+- Search with the Russian or English on-screen keyboard.
+- The card supports movie and series episode selection.
+
+## 0.1.1 - 2026-12-01
+- Select a season and episode of a series, as well as a movie.
+- Cycle through voice translations, quality and discovered DLNA renderers before playback.
+
+## 0.1.0 - 2026-12-01
+- First beta: search Filmix, select a movie translation and quality, choose a DLNA renderer and start playback through Home Assistant.
