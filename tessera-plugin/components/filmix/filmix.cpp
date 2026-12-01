@@ -63,6 +63,9 @@ class FilmixCard : public tessera::Card {
     note_ = make_label(Font::BODY, 0, ui::line_height(Font::TITLE) + ui::px(4));
     query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(42));
     keyboard_ = make_label(Font::BODY, 0, ui::px(86));
+    keyboard_row_height_ = std::max(ui::px(32), height_ / 8);
+    lv_obj_set_style_text_line_space(
+        keyboard_, std::max(0, keyboard_row_height_ - ui::line_height(Font::BODY)), 0);
     voice_ = make_label(Font::BODY_LARGE, 0, ui::px(58));
     quality_ = make_label(Font::BODY_LARGE, 0, ui::px(100));
     device_ = make_label(Font::BODY_LARGE, 0, ui::px(142));
@@ -272,10 +275,9 @@ class FilmixCard : public tessera::Card {
   }
 
   void handle_keyboard(int x, int y) {
-    const int row_height = std::max(ui::px(32), height_ / 8);
     const int keyboard_top = ui::px(84);
-    if (y < keyboard_top) return;
-    const int row = (y - keyboard_top) / row_height;
+    if (y < keyboard_top || keyboard_row_height_ <= 0) return;
+    const int row = (y - keyboard_top) / keyboard_row_height_;
     if (row == 0) {
       static const char *keys = "qwertyuiop";
       const int col = std::min(9, x * 10 / std::max(1, width_));
@@ -399,7 +401,7 @@ class FilmixCard : public tessera::Card {
   Filmix *plugin_;
   lv_obj_t *parent_{}, *header_{}, *note_{}, *query_label_{}, *keyboard_{}, *voice_{}, *quality_{}, *device_{}, *action_{};
   lv_obj_t *result_rows_[MAX_RESULTS]{};
-  int width_ = 0, height_ = 0, result_step_ = 38;
+  int width_ = 0, height_ = 0, result_step_ = 38, keyboard_row_height_ = 0;
   Page page_ = Page::SEARCH;
   std::string query_, note_text_, selected_url_, selected_title_;
   std::vector<Result> results_;
