@@ -1,5 +1,5 @@
 id: filmix
-version: 0.1.0
+version: 0.1.1
 api: "0.29"
 icon: movie-open
 maintainer: neos1234
@@ -9,7 +9,7 @@ topics: [media, tech]
 requires:
   esphome: 2026.6.2
 boards: any
-flash_kb: 12
+flash_kb: 16
 attributes: [cloud]
 privacy: https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin#privacy
 
@@ -21,7 +21,7 @@ tiles:
     name: tile_name
     icon: movie-open
     sizes: { min: 1x1, max: 2x2 }
-    memory: 1400
+    memory: 1800
     example: tile_example
     preview: { title: Filmix, value: Search movies and series }
 
