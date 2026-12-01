@@ -34,6 +34,11 @@ class FilmixTile : public tessera::Tile {
     tessera::open_card(plugin_->plugin_id(), "browse", "", tile_);
   }
 
+  void on_theme() override {
+    ui::set_color(title_, theme::INK);
+    ui::set_color(hint_, theme::MUTED);
+  }
+
  private:
   Filmix *plugin_;
   int tile_ = -1;
@@ -71,6 +76,18 @@ class FilmixCard : public tessera::Card {
     note_text_ = plugin_->text("search_prompt");
     render();
     ask_devices();
+  }
+
+  void on_theme() override {
+    ui::set_color(header_, theme::INK);
+    ui::set_color(note_, theme::MUTED);
+    ui::set_color(query_label_, theme::INK);
+    ui::set_color(keyboard_, theme::MUTED);
+    ui::set_color(voice_, theme::INK);
+    ui::set_color(quality_, theme::INK);
+    ui::set_color(device_, theme::INK);
+    ui::set_color(action_, theme::INK);
+    for (auto *row : result_rows_) ui::set_color(row, theme::INK);
   }
 
   void on_tap() override {
