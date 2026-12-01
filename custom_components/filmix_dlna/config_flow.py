@@ -4,11 +4,10 @@ import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.const import CONF_API_KEY
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .const import CONF_BASE_URL, DOMAIN
+from .const import CONF_API_KEY, CONF_BASE_URL, DOMAIN
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
