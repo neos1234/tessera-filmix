@@ -1,13 +1,11 @@
 id: filmix
-version: 0.1.5
+version: 0.1.6
 api: "0.29"
 icon: movie-open
 maintainer: neos1234
 license: MIT
 stage: beta
 topics: [media, tech]
-requires:
-  esphome: 2026.6.2
 boards: any
 flash_kb: 16
 attributes: [cloud]
