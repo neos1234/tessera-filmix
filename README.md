@@ -52,13 +52,13 @@ The add-on routes Filmix authentication, search, player-data requests, series pl
 
 The Tessera plugin and Home Assistant integration are included in this repository:
 
-- Tessera plugin folder: [`tessera-plugin/`](https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin)
+- Tessera plugin folder: [`tessera-plugin/`](https://github.com/neos1234/tessera-filmix)
 - Home Assistant integration: [`custom_components/filmix_dlna/`](https://github.com/neos1234/tessera-filmix/tree/main/custom_components/filmix_dlna)
 
 Install the integration by copying `custom_components/filmix_dlna` into `/config/custom_components/filmix_dlna`, then restart Home Assistant. Add **Filmix DLNA** under Settings → Devices & services and enter the add-on URL (for example `http://192.168.1.20:8099`) plus the same API key configured in the add-on.
 
 In Tessera, choose Plugins → Add with a link and add:
-`https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin`
+`https://github.com/neos1234/tessera-filmix`
 
 Install the plugin on the screen, build the firmware, then add the Filmix tile to a page. The plugin uses the Home Assistant service `filmix_dlna.command`; the API key remains in the integration and is not embedded in screen firmware.
 
