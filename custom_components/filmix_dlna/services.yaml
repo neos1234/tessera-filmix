@@ -1,0 +1,59 @@
+command:
+  name: Filmix DLNA command
+  description: Search Filmix, inspect media and control DLNA playback.
+  fields:
+    command:
+      name: Command
+      description: Operation to execute.
+      required: true
+      selector:
+        select:
+          options:
+            - search
+            - movie
+            - series
+            - devices
+            - discover
+            - play_movie
+            - play_episode
+            - pause
+            - resume
+            - stop
+            - status
+    query:
+      name: Search query
+      description: Film title or search phrase.
+      selector:
+        text:
+    url:
+      name: Media URL
+      description: Filmix page URL for a movie or series.
+      selector:
+        text:
+    quality:
+      name: Quality
+      description: Requested playback quality.
+      selector:
+        text:
+    translation:
+      name: Translation
+      description: Requested audio translation.
+      selector:
+        text:
+    device_id:
+      name: DLNA device
+      description: ID of the target DLNA renderer.
+      selector:
+        text:
+    season:
+      name: Season
+      selector:
+        number:
+          min: 1
+          mode: box
+    episode:
+      name: Episode
+      selector:
+        number:
+          min: 1
+          mode: box
