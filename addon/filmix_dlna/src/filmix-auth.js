@@ -65,7 +65,8 @@ export class FilmixAuthClient {
 
 
   async getPlayerDataForUrl(pageUrl) {
-    const page = new URL(String(pageUrl || ""));
+    if (!String(pageUrl || "").trim()) throw new Error("Filmix movie or series page URL is missing");
+    const page = new URL(String(pageUrl).trim());
     const moviePath = page.pathname.match(/(?:^|\/)(\d+)-[^/]+\.html\/?$/i);
     if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) || !moviePath) {
       throw new Error("A valid Filmix movie or series page URL is required");
