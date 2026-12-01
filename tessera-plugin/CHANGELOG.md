@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 - 2026-12-01
+- Allow rediscovering DLNA renderers from the device selector when none are found.
+- Clear the previous search when returning from playback to start a new search.
+
+
 ## 0.1.4 - 2026-12-01
 - Improve keyboard spacing for compact screens.
 
