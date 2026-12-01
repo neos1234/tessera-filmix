@@ -2,6 +2,7 @@ import express from "express";
 import { timingSafeEqual, randomBytes } from "node:crypto";
 import { Readable } from "node:stream";
 import { Client as SsdpClient } from "node-ssdp";
+import { ProxyAgent } from "undici";
 import { FilmixAuthClient } from "./filmix-auth.js";
 import { getMovieTitle, getMovieCandidates, listMovieOptions, chooseMovieVariant, getSeriesOptions, resolveSeriesEpisode, inferMimeType } from "./filmix-player.js";
 
@@ -12,10 +13,27 @@ const renderers = new Map();
 const filmixStreams = new Map();
 const FILMIX_STREAM_TTL_MS = 30 * 60 * 1000;
 let activeRendererId = null;
+
+const proxyUrl = String(process.env.HTTP_PROXY_URL || "").trim();
+let proxyAgent = null;
+if (proxyUrl) {
+  const parsedProxy = new URL(proxyUrl);
+  if (parsedProxy.protocol !== "http:" || !parsedProxy.hostname || parsedProxy.pathname !== "/" ||
+      parsedProxy.search || parsedProxy.hash) {
+    throw new Error("HTTP proxy must be an HTTP URL such as http://192.168.1.139:10808");
+  }
+  proxyAgent = new ProxyAgent(proxyUrl);
+  log("HTTP proxy enabled for Filmix and media upstream requests");
+}
+const upstreamFetch = (url, options = {}) => fetch(url, {
+  ...options,
+  ...(proxyAgent ? { dispatcher: proxyAgent } : {})
+});
 const filmixAuth = new FilmixAuthClient({
   baseUrl: process.env.FILMIX_BASE_URL || "https://filmix.gg",
   login: process.env.FILMIX_LOGIN,
-  password: process.env.FILMIX_PASSWORD
+  password: process.env.FILMIX_PASSWORD,
+  fetchImpl: upstreamFetch
 });
 
 app.use(express.json({ limit: "256kb" }));
@@ -171,6 +189,7 @@ app.get("/api/health", (_req, res) => {
     service: "tessera-filmix-dlna",
     version: "0.3.0",
     rendererCount: renderers.size,
+    httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
   });
 });
@@ -226,7 +245,7 @@ app.get("/api/filmix/series", async (req, res) => {
   const pageUrl = String(req.query.url || "");
   try {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
-    const options = await getSeriesOptions(playerData);
+    const options = await getSeriesOptions(playerData, upstreamFetch);
     res.setHeader("Cache-Control", "no-store");
     res.json({ url: pageUrl, title: getMovieTitle(playerData), options });
   } catch (error) {
@@ -246,7 +265,7 @@ app.post("/api/filmix/play-episode", async (req, res) => {
   }
   try {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
-    const selected = await resolveSeriesEpisode(playerData, { season, episode, quality, translation });
+    const selected = await resolveSeriesEpisode(playerData, { season, episode, quality, translation }, upstreamFetch);
     if (!selected?.variant?.url) return res.status(404).json({ error: "Requested series episode or quality is not available" });
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
@@ -329,7 +348,7 @@ app.get("/api/filmix/stream/:token", async (req, res) => {
     res.on("close", () => {
       if (!res.writableEnded) controller.abort();
     });
-    const upstream = await fetch(entry.mediaUrl, {
+    const upstream = await upstreamFetch(entry.mediaUrl, {
       headers,
       redirect: "follow",
       signal: controller.signal
@@ -470,5 +489,6 @@ app.listen(port, "0.0.0.0", () => {
 
 process.on("SIGTERM", () => {
   try { ssdp.stop(); } catch {}
+  if (proxyAgent) proxyAgent.close().catch(() => {});
   process.exit(0);
 });
