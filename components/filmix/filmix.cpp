@@ -78,19 +78,19 @@ class FilmixCard : public tessera::Card {
     action_ = make_label(Font::TITLE, 0, ui::px(190));
     for (int i = 0; i < MAX_RESULTS; ++i) {
       result_rows_[i] = make_label(Font::BODY_LARGE, 0, ui::px(58 + i * 42));
-      style_surface(result_rows_[i], 0x182238, 0x293957, ui::px(8));
+      style_surface(result_rows_[i], ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
       lv_obj_set_height(result_rows_[i], ui::px(36));
     }
-    style_surface(header_, 0x151F35, 0x263957, ui::px(10));
-    style_surface(note_, 0x111A2B, 0x202E46, ui::px(7));
-    style_surface(query_label_, 0x182944, 0x416A9C, ui::px(10));
-    style_surface(keyboard_, 0x111A2B, 0x263957, ui::px(10));
-    style_surface(voice_, 0x182238, 0x293957, ui::px(8));
-    style_surface(season_, 0x182238, 0x293957, ui::px(8));
-    style_surface(episode_, 0x182238, 0x293957, ui::px(8));
-    style_surface(quality_, 0x182238, 0x293957, ui::px(8));
-    style_surface(device_, 0x182238, 0x293957, ui::px(8));
-    style_surface(action_, 0x5935B5, 0x8B6BEB, ui::px(10));
+    style_surface(header_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
+    style_surface(note_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(7));
+    style_surface(query_label_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
+    style_surface(keyboard_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
+    style_surface(voice_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+    style_surface(season_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+    style_surface(episode_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+    style_surface(quality_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+    style_surface(device_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+    style_surface(action_, ui::color(theme::INK), ui::color(theme::MUTED), ui::px(10));
     lv_obj_set_height(header_, ui::px(38));
     lv_obj_set_height(note_, ui::px(28));
     lv_obj_set_height(query_label_, ui::px(34));
@@ -119,7 +119,7 @@ class FilmixCard : public tessera::Card {
     ui::set_color(episode_, theme::INK);
     ui::set_color(quality_, theme::INK);
     ui::set_color(device_, theme::INK);
-    ui::set_color(action_, theme::INK);
+    ui::set_color(action_, theme::MUTED);
     for (auto *row : result_rows_) ui::set_color(row, theme::INK);
   }
 
@@ -339,10 +339,10 @@ class FilmixCard : public tessera::Card {
     std::vector<Season> seasons;
   };
 
-  void style_surface(lv_obj_t *obj, uint32_t background, uint32_t border, int radius) {
-    lv_obj_set_style_bg_color(obj, lv_color_hex(background), LV_PART_MAIN);
+  void style_surface(lv_obj_t *obj, lv_color_t background, lv_color_t border, int radius) {
+    lv_obj_set_style_bg_color(obj, background, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN);
-    lv_obj_set_style_border_color(obj, lv_color_hex(border), LV_PART_MAIN);
+    lv_obj_set_style_border_color(obj, border, LV_PART_MAIN);
     lv_obj_set_style_border_width(obj, ui::px(1), LV_PART_MAIN);
     lv_obj_set_style_radius(obj, radius, LV_PART_MAIN);
     lv_obj_set_style_pad_left(obj, ui::px(9), LV_PART_MAIN);
