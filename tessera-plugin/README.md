@@ -11,7 +11,7 @@ Browse Filmix from a Tessera screen and send playback to a DLNA television or pr
 - An API key configured in the add-on options.
 - A TV or projector supporting DLNA AVTransport on the same LAN as Home Assistant.
 
-## Install
+## Set up
 
 1. Install the Tessera Filmix add-on and set its Filmix login/password, API key and `public_base_url`.
 2. Copy `custom_components/filmix_dlna` into `/config/custom_components/filmix_dlna` and restart Home Assistant.
