@@ -62,7 +62,7 @@ Implemented in the current scaffold:
 4. Filmix username/password authentication endpoint.
 5. API-key protection for local control endpoints.
 
-Implemented: Filmix DLE search, movie/series source and quality discovery, temporary local stream URLs with HTTP Range proxying, and UPnP AVTransport control. Still to implement: proxy configuration for Filmix upstream requests and the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
+Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, and UPnP AVTransport control. Still to implement: proxy configuration for Filmix upstream requests and the Tessera UI plugin. Hardware playback, Filmix account compatibility and renderer compatibility have not yet been tested.
 
 ## Installation
 
