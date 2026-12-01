@@ -1,3 +1,14 @@
+search:
+  name: Filmix search
+  description: Search Filmix and return complete movie page URLs.
+  fields:
+    query:
+      name: Search query
+      description: Film title or search phrase.
+      required: true
+      selector:
+        text:
+
 command:
   name: Filmix DLNA command
   description: Search Filmix, inspect media and control DLNA playback.
