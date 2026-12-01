@@ -139,7 +139,7 @@ async function callAvTransport(device, action, values = {}) {
   return responseText;
 }
 
-function buildDidlMetadata({ title, mimeType }) {
+function buildDidlMetadata({ title, mimeType, mediaUrl }) {
   const safeTitle = xmlEscape(title || "Filmix video");
   const safeMime = xmlEscape(mimeType || "video/mp4");
   return '<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" ' +
@@ -147,7 +147,7 @@ function buildDidlMetadata({ title, mimeType }) {
     'xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">' +
     '<item id="0" parentID="-1" restricted="1"><dc:title>' + safeTitle +
     '</dc:title><upnp:class>object.item.videoItem</upnp:class>' +
-    '<res protocolInfo="http-get:*:' + safeMime + ':*"></res></item></DIDL-Lite>';
+    '<res protocolInfo="http-get:*:' + safeMime + ':*">' + xmlEscape(mediaUrl) + '</res></item></DIDL-Lite>';
 }
 
 app.get("/api/health", (_req, res) => {
@@ -204,7 +204,7 @@ app.post("/api/dlna/play", async (req, res) => {
     await callAvTransport(device, "SetAVTransportURI", {
       InstanceID: "0",
       CurrentURI: parsed.toString(),
-      CurrentURIMetaData: buildDidlMetadata({ title, mimeType })
+      CurrentURIMetaData: buildDidlMetadata({ title, mimeType, mediaUrl: parsed.toString() })
     });
     await callAvTransport(device, "Play", { InstanceID: "0", Speed: "1" });
     activeRendererId = device.id;
