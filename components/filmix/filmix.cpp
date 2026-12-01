@@ -59,7 +59,7 @@ class FilmixCard : public tessera::Card {
     width_ = context.width;
     height_ = context.height;
     // Filmix dark media-player skin. Keep all geometry relative to the panel size.
-    lv_obj_set_style_bg_color(parent_, lv_color_hex(0x0B1020), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(parent_, ui::color(theme::INK), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(parent_, 255, LV_PART_MAIN);
     result_step_ = ui::px(42);
     header_ = make_label(Font::TITLE, 0, 0);
