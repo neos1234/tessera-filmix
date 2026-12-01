@@ -42,12 +42,14 @@ A successful login is confirmed by Filmix issuing both `dle_user_id` and `dle_pa
 
 ## Development status
 
-Initial repository scaffold. The first implementation milestone is:
+Implemented in the current scaffold:
 1. Home Assistant add-on packaging and configuration.
-2. LAN DLNA renderer discovery.
-3. HTTP API for listing renderers and starting/stopping playback.
-4. Filmix authentication, catalogue/search and stream integration.
-5. Tessera UI plugin.
+2. SSDP discovery and UPnP device description parsing.
+3. AVTransport SetAVTransportURI, Play, Pause, Stop, Resume and GetTransportInfo.
+4. Filmix username/password authentication endpoint.
+5. API-key protection for local control endpoints.
+
+Still to implement: Filmix catalogue/search and media stream URLs, proxy configuration for Filmix requests, and the Tessera UI plugin. Hardware playback and renderer compatibility have not yet been tested.
 
 ## Installation
 
