@@ -1,0 +1,45 @@
+{
+  "_meta": {
+    "name": "Русский"
+  },
+  "screen": {
+    "tile_hint": "Поиск фильмов и сериалов, просмотр на телевизоре",
+    "search_prompt": "Поиск Filmix",
+    "keyboard_hint": "Нажми буквы, затем Поиск",
+    "searching": "Ищу на Filmix…",
+    "no_results": "Ничего не найдено",
+    "choose_result": "Выбери фильм или сериал",
+    "loading": "Загружаю варианты видео…",
+    "choose_translation": "Озвучка",
+    "choose_quality": "Качество",
+    "choose_device": "Телевизор",
+    "choose_season": "Сезон",
+    "choose_episode": "Серия",
+    "play": "ЗАПУСТИТЬ",
+    "playing": "Отправляю видео на телевизор…",
+    "play_ok": "Воспроизведение запущено",
+    "play_failed": "Не удалось запустить видео",
+    "back": "Назад",
+    "empty_query": "Введи название",
+    "no_devices": "DLNA-телевизоры не найдены",
+    "discovering": "Поиск телевизоров…",
+    "choose_option": "Нажми строку, чтобы изменить выбор",
+    "series_not_ready": "Не удалось получить список серий",
+    "error": "Ошибка запроса Filmix",
+    "playback_title": "Управление воспроизведением",
+    "pause": "ПАУЗА",
+    "resume": "ПРОДОЛЖИТЬ",
+    "stop": "СТОП",
+    "search_again": "НОВЫЙ ПОИСК",
+    "paused": "Воспроизведение на паузе",
+    "resumed": "Воспроизведение продолжено",
+    "stopped": "Воспроизведение остановлено"
+  },
+  "app": {
+    "name": "Filmix",
+    "summary": "Поиск фильмов и сериалов с передачей видео на DLNA-телевизор.",
+    "tile_name": "Filmix",
+    "card_name": "Filmix",
+    "tile_example": "Нажми для поиска"
+  }
+}
