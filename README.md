@@ -15,6 +15,17 @@ Tessera UI -> local HTTP API -> Filmix provider -> local media proxy -> UPnP/DLN
 
 The add-on runs with host networking so SSDP multicast discovery can reach TVs and projectors on the LAN. The renderer fetches the media URL; the Tessera panel does not decode video.
 
+## Filmix account authentication
+
+The add-on uses Filmix username/password authentication. Enter credentials in the add-on configuration page; they are passed to the backend as environment variables and are never sent to the Tessera browser UI.
+
+- `GET /api/filmix/status` — reports whether credentials are configured and whether an in-memory session is active.
+- `POST /api/filmix/authenticate` — performs a fresh login against the configured Filmix base URL.
+- Authentication cookies are held in memory only. Restarting the add-on clears the session and a new login is required.
+- The API never returns the password or session cookies.
+
+A successful login is confirmed by Filmix issuing both `dle_user_id` and `dle_password` session cookies. Some Filmix domains may present an anti-bot challenge or block automated login; in that case the add-on will report that authentication could not be confirmed. Do not paste credentials or cookies into GitHub issues.
+
 ## Development status
 
 Initial repository scaffold. The first implementation milestone is:
