@@ -1,0 +1,29 @@
+id: filmix
+version: 0.1.0
+api: "0.29"
+icon: movie-open
+maintainer: neos1234
+license: MIT
+stage: beta
+topics: [media, tech]
+requires:
+  esphome: 2026.6.2
+boards: any
+flash_kb: 12
+attributes: [cloud]
+privacy: https://github.com/neos1234/tessera-filmix#privacy
+
+permissions:
+  ha_commands: ["call_service:filmix_dlna.command"]
+
+tiles:
+  - id: browse
+    name: tile_name
+    icon: movie-open
+    sizes: { min: 1x1, max: 2x2 }
+    memory: 1400
+    example: tile_example
+    preview: { title: Filmix, value: Search movies and series }
+
+cards:
+  - { id: browse, name: card_name, wide: true }
