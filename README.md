@@ -48,6 +48,22 @@ The current Filmix search uses the site's DLE search page and extracts standard 
 
 The add-on routes Filmix authentication, search, player-data requests, series playlist requests and upstream media streaming through the configured HTTP proxy. Set `http_proxy` to `http://192.168.1.139:10808`. This is an HTTP proxy URL; SOCKS5 is not used. Local SSDP multicast, UPnP control requests and the TV-to-add-on media connection remain direct on the LAN.
 
+## Tessera screen plugin
+
+The Tessera plugin and Home Assistant integration are included in this repository:
+
+- Tessera plugin folder: [`tessera-plugin/`](https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin)
+- Home Assistant integration: [`custom_components/filmix_dlna/`](https://github.com/neos1234/tessera-filmix/tree/main/custom_components/filmix_dlna)
+
+Install the integration by copying `custom_components/filmix_dlna` into `/config/custom_components/filmix_dlna`, then restart Home Assistant. Add **Filmix DLNA** under Settings → Devices & services and enter the add-on URL (for example `http://192.168.1.20:8099`) plus the same API key configured in the add-on.
+
+In Tessera, choose Plugins → Add with a link and add:
+`https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin`
+
+Install the plugin on the screen, build the firmware, then add the Filmix tile to a page. The plugin uses the Home Assistant service `filmix_dlna.command`; the API key remains in the integration and is not embedded in screen firmware.
+
+The first beta provides Filmix search, movie voice/quality selection, DLNA renderer selection and movie playback. Series episode selection and hardware verification are still pending. The JC4880P443C board profile must be supported by the installed Tessera version for the firmware build to succeed.
+
 ## Filmix account authentication
 
 The add-on uses Filmix username/password authentication. Enter credentials in the add-on configuration page; they are passed to the backend as environment variables and are never sent to the Tessera browser UI. Set a long random `api_key` in the same options page: every control endpoint requires it in the `X-API-Key` header or as a Bearer token. `/api/health` is the only unauthenticated endpoint.
