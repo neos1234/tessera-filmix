@@ -61,9 +61,9 @@ class FilmixCard : public tessera::Card {
     result_step_ = ui::px(38);
     header_ = make_label(Font::TITLE, 0, 0);
     note_ = make_label(Font::BODY, 0, ui::line_height(Font::TITLE) + ui::px(4));
-    query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(42));
-    keyboard_ = make_label(Font::BODY, 0, ui::px(86));
-    const int keyboard_space = std::max(ui::px(80), height_ - ui::px(90));
+    query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(50));
+    keyboard_ = make_label(Font::BODY, 0, ui::px(90));
+    const int keyboard_space = std::max(ui::px(80), height_ - ui::px(94));
     keyboard_row_height_ = std::max(ui::px(20), std::min(ui::px(38), keyboard_space / 4));
     lv_obj_set_style_text_line_space(
         keyboard_, std::max(0, keyboard_row_height_ - ui::line_height(Font::BODY)), 0);
@@ -79,7 +79,7 @@ class FilmixCard : public tessera::Card {
 
     plugin_->open_card_ = this;
     page_ = Page::SEARCH;
-    note_text_ = plugin_->text("search_prompt");
+    note_text_ = plugin_->text("keyboard_hint");
     render();
     ask_devices();
   }
@@ -344,7 +344,7 @@ class FilmixCard : public tessera::Card {
   }
 
   void handle_keyboard(int x, int y) {
-    const int keyboard_top = ui::px(84);
+    const int keyboard_top = ui::px(88);
     if (y < keyboard_top || keyboard_row_height_ <= 0) return;
     const int row = (y - keyboard_top) / keyboard_row_height_;
     if (row == 0) {
