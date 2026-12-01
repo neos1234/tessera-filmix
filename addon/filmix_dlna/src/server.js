@@ -242,6 +242,7 @@ app.get("/api/filmix/search", async (req, res) => {
 
 app.get("/api/filmix/movie", async (req, res) => {
   const pageUrl = String(req.query.url || "");
+  log("Filmix movie request URL length=" + pageUrl.length + " value=" + pageUrl);
   try {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
     res.setHeader("Cache-Control", "no-store");
@@ -251,7 +252,8 @@ app.get("/api/filmix/movie", async (req, res) => {
       options: listMovieOptions(playerData)
     });
   } catch (error) {
-    log("Filmix movie lookup failed for", describeFilmixPageUrl(pageUrl) + ":", error.message);
+    log("Filmix movie lookup failed for", describeFilmixPageUrl(pageUrl),
+      "(url_length=" + pageUrl.length + "):", error.message);
     res.status(502).json({ error: error.message });
   }
 });
