@@ -1,0 +1,35 @@
+{
+  "_meta": {
+    "name": "English"
+  },
+  "screen": {
+    "tile_hint": "Search Filmix and cast to a TV",
+    "search_prompt": "Search Filmix",
+    "keyboard_hint": "Tap letters, then Search",
+    "searching": "Searching Filmix…",
+    "no_results": "No results found",
+    "choose_result": "Choose a film",
+    "loading": "Loading video options…",
+    "choose_translation": "Voice",
+    "choose_quality": "Quality",
+    "choose_device": "Play on",
+    "play": "PLAY",
+    "playing": "Sending video to TV…",
+    "play_ok": "Playback started",
+    "play_failed": "Playback failed",
+    "back": "Back",
+    "empty_query": "Enter a title first",
+    "no_devices": "No DLNA renderers found",
+    "discovering": "Searching for TVs…",
+    "choose_option": "Tap a row to change it",
+    "series_not_ready": "Series playback is not available in this beta",
+    "error": "Filmix request failed"
+  },
+  "app": {
+    "name": "Filmix",
+    "summary": "Search Filmix and cast movies to a DLNA TV.",
+    "tile_name": "Filmix",
+    "card_name": "Filmix",
+    "tile_example": "Tap to search"
+  }
+}
