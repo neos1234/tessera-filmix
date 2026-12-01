@@ -1,0 +1,4 @@
+tiles:
+  - plugin: filmix.browse
+    options: {}
+    data: {}
