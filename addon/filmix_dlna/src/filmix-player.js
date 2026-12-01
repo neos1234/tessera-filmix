@@ -101,6 +101,100 @@ export function listMovieOptions(playerData) {
   }));
 }
 
+
+function parseSeriesPlaylist(playlist) {
+  if (!Array.isArray(playlist)) return [];
+  const seasons = new Map();
+  for (const seasonEntry of playlist) {
+    const seasonMatch = String(seasonEntry?.title || seasonEntry?.name || "").match(/(\d+)/);
+    const seasonFolders = Array.isArray(seasonEntry?.folder) ? seasonEntry.folder : [];
+    for (const episodeEntry of seasonFolders) {
+      const idMatch = String(episodeEntry?.id || "").match(/^s0*(\d+)e0*(\d+)$/i);
+      if (!idMatch) continue;
+      const season = Number(idMatch[1]);
+      const episode = Number(idMatch[2]);
+      const variants = parseVariants(episodeEntry.file);
+      if (!variants.length) continue;
+      if (!seasons.has(season)) seasons.set(season, new Map());
+      seasons.get(season).set(episode, variants);
+    }
+    if (!seasonFolders.length && seasonMatch) continue;
+  }
+  return [...seasons.entries()].sort((a, b) => a[0] - b[0]).map(([season, episodes]) => ({
+    season,
+    episodes: [...episodes.entries()].sort((a, b) => a[0] - b[0]).map(([episode, variants]) => ({
+      episode,
+      qualities: variants.map((item) => item.quality)
+    }))
+  }));
+}
+
+async function fetchSeriesPlaylists(playerData, fetchImpl = fetch) {
+  const translations = playerData?.message?.translations?.video;
+  if (!translations || typeof translations !== "object") {
+    throw new Error("Filmix player-data does not contain video translations");
+  }
+  const playlists = [];
+  for (const [translationName, encoded] of Object.entries(translations)) {
+    if (typeof encoded !== "string" || !encoded.startsWith("#2")) continue;
+    const playlistUrl = normalizeUrl(decodePlayerjsValue(encoded));
+    if (!playlistUrl) continue;
+    const response = await fetchImpl(playlistUrl, {
+      headers: {
+        Accept: "text/plain,application/json,*/*",
+        "User-Agent": "Mozilla/5.0"
+      },
+      signal: AbortSignal.timeout(20000)
+    });
+    if (!response.ok) continue;
+    let payload = await response.text();
+    if (payload.startsWith("#2")) payload = decodePlayerjsValue(payload);
+    let playlist;
+    try { playlist = JSON.parse(payload); } catch { continue; }
+    playlists.push({ translationName, playlist, seasons: parseSeriesPlaylist(playlist) });
+  }
+  return playlists;
+}
+
+export async function getSeriesOptions(playerData, fetchImpl = fetch) {
+  const playlists = await fetchSeriesPlaylists(playerData, fetchImpl);
+  return playlists.map((item) => ({
+    translation: item.translationName,
+    seasons: item.seasons
+  }));
+}
+
+export async function resolveSeriesEpisode(playerData, {
+  season,
+  episode,
+  quality = "max",
+  translation = ""
+} = {}, fetchImpl = fetch) {
+  const playlists = await fetchSeriesPlaylists(playerData, fetchImpl);
+  const preferred = String(translation || "").trim().toLowerCase();
+  const ordered = preferred
+    ? [...playlists].sort((a, b) => Number(b.translationName.toLowerCase().includes(preferred)) - Number(a.translationName.toLowerCase().includes(preferred)))
+    : playlists;
+  for (const item of ordered) {
+    for (const seasonEntry of item.playlist) {
+      const folders = Array.isArray(seasonEntry?.folder) ? seasonEntry.folder : [];
+      for (const episodeEntry of folders) {
+        const idMatch = String(episodeEntry?.id || "").match(/^s0*(\d+)e0*(\d+)$/i);
+        if (!idMatch || Number(idMatch[1]) !== Number(season) || Number(idMatch[2]) !== Number(episode)) continue;
+        const variants = parseVariants(episodeEntry.file);
+        const selected = chooseMovieVariant([{ translationName: item.translationName, variants }], { quality });
+        if (selected?.variant?.url) {
+          return {
+            translation: item.translationName,
+            variant: selected.variant
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
 export function inferMimeType(mediaUrl) {
   const path = new URL(mediaUrl).pathname.toLowerCase();
   if (path.endsWith(".m3u8")) return "application/vnd.apple.mpegurl";
