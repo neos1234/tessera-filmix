@@ -12,7 +12,7 @@ function responseCookies(headers) {
 }
 
 export class FilmixAuthClient {
-  constructor({ baseUrl, login, password }) {
+  constructor({ baseUrl, login, password, fetchImpl = fetch }) {
     const parsed = new URL(baseUrl);
     if (!/^https?:$/.test(parsed.protocol) || !/(^|\.)filmix\./i.test(parsed.hostname)) {
       throw new Error("Filmix base URL must use an official Filmix host");
@@ -20,6 +20,7 @@ export class FilmixAuthClient {
     this.baseUrl = parsed.origin;
     this.login = String(login || "").trim();
     this.password = String(password || "");
+    this.fetchImpl = fetchImpl;
     this.cookies = new Map();
     this.authenticated = false;
     this.lastCheckedAt = null;
@@ -50,7 +51,7 @@ export class FilmixAuthClient {
     headers.set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120 Safari/537.36");
     headers.set("Accept-Language", "ru-RU,ru;q=0.9,en;q=0.8");
     if (this.cookieHeader) headers.set("Cookie", this.cookieHeader);
-    const response = await fetch(url, {
+    const response = await this.fetchImpl(url, {
       ...options,
       headers,
       signal: AbortSignal.timeout(20000),
