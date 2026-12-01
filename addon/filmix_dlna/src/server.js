@@ -33,6 +33,17 @@ app.use("/api", (req, res, next) => {
   next();
 });
 
+
+function publicBaseUrl(req) {
+  const configured = String(process.env.PUBLIC_BASE_URL || "").trim();
+  if (!configured) return req.protocol + "://" + req.get("host");
+  const parsed = new URL(configured);
+  if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error("PUBLIC_BASE_URL must be an absolute HTTP(S) URL without credentials");
+  }
+  return parsed.origin;
+}
+
 function log(...args) {
   if (["trace", "debug", "info"].includes(logLevel)) console.log("[tessera-filmix]", ...args);
 }
@@ -245,7 +256,7 @@ app.post("/api/filmix/play-episode", async (req, res) => {
       mimeType: inferMimeType(selected.variant.url),
       expiresAt
     });
-    const playbackUrl = req.protocol + "://" + req.get("host") + "/api/filmix/stream/" + token;
+    const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
