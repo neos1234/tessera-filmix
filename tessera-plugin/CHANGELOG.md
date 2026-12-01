@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 - 2026-12-01
+- Target Tessera firmware 0.69.0 (plugin API 0.29); remove the redundant ESPHome minimum that blocked older screen profiles.
+
+
 ## 0.1.5 - 2026-12-01
 - Allow rediscovering DLNA renderers from the device selector when none are found.
 - Clear the previous search when returning from playback to start a new search.
