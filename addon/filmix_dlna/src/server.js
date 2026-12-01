@@ -22,9 +22,9 @@ app.use(express.json({ limit: "256kb" }));
 
 const apiKey = String(process.env.API_KEY || "");
 app.use("/api", (req, res, next) => {
-  if (req.path === "/health" || /^\\/filmix\\/stream\\/[a-f0-9]{64}$/.test(req.path)) return next();
+  if (req.path === "/health" || /^\/filmix\/stream\/[a-f0-9]{64}$/.test(req.path)) return next();
   if (!apiKey) return res.status(503).json({ error: "Set API key in add-on options before using the control API" });
-  const supplied = String(req.get("x-api-key") || req.get("authorization")?.replace(/^Bearer\\s+/i, "") || "");
+  const supplied = String(req.get("x-api-key") || req.get("authorization")?.replace(/^Bearer\s+/i, "") || "");
   const expectedBuffer = Buffer.from(apiKey);
   const suppliedBuffer = Buffer.from(supplied);
   if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
@@ -75,14 +75,14 @@ async function fetchDeviceDescription(location) {
   const xml = await response.text();
   if (xml.length > 1024 * 1024) throw new Error("Device description is too large");
 
-  const deviceBlock = xml.match(/<(?:[\\w.-]+:)?device\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?device\\s*>/i)?.[1] || xml;
-  const services = [...xml.matchAll(/<(?:[\\w.-]+:)?service\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?service\\s*>/gi)];
+  const deviceBlock = xml.match(/<(?:[\w.-]+:)?device\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?device\s*>/i)?.[1] || xml;
+  const services = [...xml.matchAll(/<(?:[\w.-]+:)?service\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?service\s*>/gi)];
   let avTransport = null;
   for (const match of services) {
     const block = match[1];
     const serviceType = xmlValue(block, "serviceType");
     const controlURL = xmlValue(block, "controlURL");
-    if (/\\bAVTransport:\\d+$/i.test(serviceType) && controlURL) {
+    if (/\bAVTransport:\d+$/i.test(serviceType) && controlURL) {
       avTransport = {
         serviceType,
         controlURL: new URL(controlURL, location).toString()
