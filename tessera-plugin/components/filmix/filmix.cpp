@@ -229,14 +229,16 @@ class FilmixCard : public tessera::Card {
       search_asked_ = 0;
       results_.clear();
       if (message["ok"] | false) {
-        for (JsonObjectConst item : message["result"]["results"].as<JsonArrayConst>()) {
+        JsonObjectConst result_data = message["result"].as<JsonObjectConst>();
+        for (int i = 0; i < MAX_RESULTS; ++i) {
+          const std::string title_key = "title" + std::to_string(i);
+          const std::string url_key = "url" + std::to_string(i);
           Result result;
-          result.title = item["title"] | "";
-          result.url = item["url"] | "";
-          ESP_LOGI(TAG, "Search result URL length=%u value=%s",
-                   static_cast<unsigned>(result.url.size()), result.url.c_str());
+          result.title = result_data[title_key] | "";
+          result.url = result_data[url_key] | "";
+          ESP_LOGI(TAG, "Search result %d URL length=%u value=%s",
+                   i, static_cast<unsigned>(result.url.size()), result.url.c_str());
           if (!result.title.empty() && !result.url.empty()) results_.push_back(result);
-          if (results_.size() >= MAX_RESULTS) break;
         }
         page_ = Page::RESULTS;
         note_text_ = results_.empty() ? plugin_->text("no_results") : plugin_->text("choose_result");
@@ -384,8 +386,7 @@ class FilmixCard : public tessera::Card {
     }
     search_asked_ = 0;
     JsonDocument request;
-    request["ask"] = "call_service:filmix_dlna.command";
-    request["data"]["command"] = "search";
+    request["ask"] = "call_service:filmix_dlna.search";
     request["data"]["query"] = query_;
     search_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     note_text_ = search_asked_ ? plugin_->text("searching") : plugin_->text("error");
