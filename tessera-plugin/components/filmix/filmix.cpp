@@ -1,0 +1,401 @@
+#include "filmix.h"
+
+#include <algorithm>
+#include <string>
+#include <vector>
+
+#include "esphome/core/log.h"
+
+namespace esphome::filmix {
+
+using tessera::Font;
+namespace ui = tessera::ui;
+
+static const char *const TAG = "filmix";
+
+class FilmixTile : public tessera::Tile {
+ public:
+  explicit FilmixTile(Filmix *plugin) : plugin_(plugin) {}
+
+  void create(const tessera::TileContext &context) override {
+    tile_ = context.tile;
+    title_ = ui::label(context.parent, Font::TITLE, theme::INK);
+    lv_obj_set_width(title_, context.width);
+    lv_obj_set_pos(title_, 0, 0);
+    ui::set_text(title_, "Filmix");
+
+    hint_ = ui::label(context.parent, Font::BODY, theme::MUTED);
+    lv_obj_set_width(hint_, context.width);
+    lv_obj_set_pos(hint_, 0, ui::line_height(Font::TITLE) + ui::px(5));
+    ui::set_text(hint_, plugin_->text("tile_hint"));
+  }
+
+  void on_tap() override {
+    tessera::open_card(plugin_->plugin_id(), "browse", "", tile_);
+  }
+
+ private:
+  Filmix *plugin_;
+  int tile_ = -1;
+  lv_obj_t *title_{};
+  lv_obj_t *hint_{};
+};
+
+class FilmixCard : public tessera::Card {
+ public:
+  explicit FilmixCard(Filmix *plugin) : plugin_(plugin) {}
+
+  ~FilmixCard() override {
+    if (plugin_->open_card_ == this) plugin_->open_card_ = nullptr;
+  }
+
+  void open(const tessera::CardContext &context) override {
+    parent_ = context.parent;
+    width_ = context.width;
+    height_ = context.height;
+    header_ = make_label(Font::TITLE, 0, 0);
+    note_ = make_label(Font::BODY, 0, ui::line_height(Font::TITLE) + ui::px(4));
+    query_label_ = make_label(Font::BODY_LARGE, 0, ui::px(42));
+    keyboard_ = make_label(Font::BODY, 0, ui::px(86));
+    voice_ = make_label(Font::BODY_LARGE, 0, ui::px(58));
+    quality_ = make_label(Font::BODY_LARGE, 0, ui::px(100));
+    device_ = make_label(Font::BODY_LARGE, 0, ui::px(142));
+    action_ = make_label(Font::TITLE, 0, ui::px(190));
+    for (int i = 0; i < MAX_RESULTS; ++i) {
+      result_rows_[i] = make_label(Font::BODY_LARGE, 0, ui::px(58 + i * 38));
+    }
+
+    plugin_->open_card_ = this;
+    page_ = Page::SEARCH;
+    note_text_ = plugin_->text("search_prompt");
+    render();
+    ask_devices();
+  }
+
+  void on_tap() override {
+    const tessera::Point point = tessera::tap_point();
+    if (point.x < 0 || point.y < 0) return;
+
+    if (page_ == Page::SEARCH) {
+      handle_keyboard(point.x, point.y);
+      render();
+      return;
+    }
+    if (page_ == Page::RESULTS) {
+      const int row = (point.y - ui::px(58)) / result_step_;
+      if (row >= 0 && row < static_cast<int>(results_.size())) choose_result(row);
+      return;
+    }
+    if (page_ == Page::OPTIONS) {
+      if (point.y < ui::px(42)) {
+        page_ = Page::SEARCH;
+        note_text_ = plugin_->text("search_prompt");
+        render();
+      } else if (point.y < ui::px(94)) {
+        if (!translations_.empty()) translation_index_ = (translation_index_ + 1) % translations_.size();
+        render();
+      } else if (point.y < ui::px(136)) {
+        const auto *qualities = selected_qualities();
+        if (qualities && !qualities->empty()) quality_index_ = (quality_index_ + 1) % qualities->size();
+        render();
+      } else if (point.y < ui::px(178)) {
+        if (!devices_.empty()) device_index_ = (device_index_ + 1) % devices_.size();
+        render();
+      } else {
+        play();
+      }
+    }
+  }
+
+  bool on_back() override {
+    if (page_ == Page::OPTIONS || page_ == Page::RESULTS) {
+      page_ = Page::SEARCH;
+      note_text_ = plugin_->text("search_prompt");
+      render();
+      return true;
+    }
+    return false;
+  }
+
+  void answer(JsonObjectConst message) {
+    const uint32_t reply = message["re"] | 0u;
+    if (reply == devices_asked_) {
+      devices_asked_ = 0;
+      if (message["ok"] | false) {
+        devices_.clear();
+        for (JsonObjectConst item : message["result"]["devices"].as<JsonArrayConst>()) {
+          Device device;
+          device.id = item["id"] | "";
+          device.name = item["name"] | "DLNA renderer";
+          if (!device.id.empty()) devices_.push_back(device);
+        }
+        if (devices_.empty()) note_text_ = plugin_->text("no_devices");
+      } else {
+        note_text_ = plugin_->text("no_devices");
+      }
+      render();
+      return;
+    }
+
+    if (reply == search_asked_) {
+      search_asked_ = 0;
+      results_.clear();
+      if (message["ok"] | false) {
+        for (JsonObjectConst item : message["result"]["results"].as<JsonArrayConst>()) {
+          Result result;
+          result.title = item["title"] | "";
+          result.url = item["url"] | "";
+          if (!result.title.empty() && !result.url.empty()) results_.push_back(result);
+          if (results_.size() >= MAX_RESULTS) break;
+        }
+        page_ = Page::RESULTS;
+        note_text_ = results_.empty() ? plugin_->text("no_results") : plugin_->text("choose_result");
+      } else {
+        page_ = Page::SEARCH;
+        note_text_ = plugin_->text("error");
+      }
+      render();
+      return;
+    }
+
+    if (reply == movie_asked_) {
+      movie_asked_ = 0;
+      if (message["ok"] | false) {
+        parse_movie(message["result"].as<JsonObjectConst>());
+        if (translations_.empty()) {
+          series_asked_ = ask("series", selected_url_);
+          note_text_ = plugin_->text("loading");
+        } else {
+          page_ = Page::OPTIONS;
+          note_text_ = plugin_->text("choose_option");
+        }
+      } else {
+        note_text_ = plugin_->text("error");
+      }
+      render();
+      return;
+    }
+
+    if (reply == series_asked_) {
+      series_asked_ = 0;
+      // This beta screen UI is movie-first. Keep the result visible and explain that episodic selection is the next
+      // interface step rather than offering a misleading Play button.
+      if (message["ok"] | false) {
+        note_text_ = plugin_->text("series_not_ready");
+      } else {
+        note_text_ = plugin_->text("error");
+      }
+      page_ = Page::SEARCH;
+      render();
+      return;
+    }
+
+    if (reply == play_asked_) {
+      play_asked_ = 0;
+      if (message["ok"] | false) {
+        const std::string state = message["result"]["state"] | "";
+        note_text_ = state == "PLAYING" ? plugin_->text("play_ok") : plugin_->text("playing");
+      } else {
+        note_text_ = plugin_->text("play_failed");
+      }
+      render();
+    }
+  }
+
+ private:
+  static constexpr int MAX_RESULTS = 6;
+  enum class Page : uint8_t { SEARCH, RESULTS, OPTIONS };
+
+  struct Result {
+    std::string title;
+    std::string url;
+  };
+  struct Device {
+    std::string id;
+    std::string name;
+  };
+  struct Translation {
+    std::string name;
+    std::vector<int> qualities;
+  };
+
+  lv_obj_t *make_label(Font font, int x, int y) {
+    lv_obj_t *label = ui::label(parent_, font, theme::INK);
+    lv_obj_set_width(label, width_);
+    lv_obj_set_pos(label, x, y);
+    return label;
+  }
+
+  uint32_t ask(const char *command, const std::string &url = "") {
+    JsonDocument request;
+    request["ask"] = "call_service:filmix_dlna.command";
+    request["data"]["command"] = command;
+    if (!url.empty()) request["data"]["url"] = url;
+    return tessera::send(plugin_, request.as<JsonObjectConst>());
+  }
+
+  void ask_devices() {
+    devices_asked_ = ask("devices");
+    if (!devices_asked_) note_text_ = plugin_->text("error");
+  }
+
+  void search() {
+    if (query_.size() < 2) {
+      note_text_ = plugin_->text("empty_query");
+      return;
+    }
+    search_asked_ = 0;
+    JsonDocument request;
+    request["ask"] = "call_service:filmix_dlna.command";
+    request["data"]["command"] = "search";
+    request["data"]["query"] = query_;
+    search_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
+    note_text_ = search_asked_ ? plugin_->text("searching") : plugin_->text("error");
+  }
+
+  void handle_keyboard(int x, int y) {
+    const int row_height = std::max(ui::px(32), height_ / 8);
+    const int keyboard_top = ui::px(84);
+    if (y < keyboard_top) return;
+    const int row = (y - keyboard_top) / row_height;
+    if (row == 0) {
+      static const char *keys = "qwertyuiop";
+      const int col = std::min(9, x * 10 / std::max(1, width_));
+      query_.push_back(keys[col]);
+    } else if (row == 1) {
+      static const char *keys = "asdfghjkl";
+      const int col = std::min(8, x * 9 / std::max(1, width_));
+      query_.push_back(keys[col]);
+    } else if (row == 2) {
+      static const char *keys = "zxcvbnm";
+      const int col = std::min(6, x * 7 / std::max(1, width_));
+      query_.push_back(keys[col]);
+    } else if (row == 3) {
+      if (x < width_ / 3) {
+        if (!query_.empty()) query_.pop_back();
+      } else if (x < (width_ * 2) / 3) {
+        query_.push_back(' ');
+      } else {
+        search();
+      }
+    }
+  }
+
+  void choose_result(int index) {
+    if (index < 0 || index >= static_cast<int>(results_.size())) return;
+    selected_url_ = results_[index].url;
+    selected_title_ = results_[index].title;
+    translations_.clear();
+    devices_asked_ = devices_asked_;
+    movie_asked_ = ask("movie", selected_url_);
+    note_text_ = plugin_->text("loading");
+    page_ = Page::OPTIONS;
+    render();
+  }
+
+  void parse_movie(JsonObjectConst result) {
+    selected_title_ = result["title"] | selected_title_;
+    translations_.clear();
+    for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
+      Translation translation;
+      translation.name = item["translation"] | "";
+      for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
+        const int value = quality | 0;
+        if (value > 0) translation.qualities.push_back(value);
+      }
+      if (!translation.name.empty() && !translation.qualities.empty()) translations_.push_back(translation);
+    }
+    translation_index_ = 0;
+    quality_index_ = 0;
+  }
+
+  const std::vector<int> *selected_qualities() const {
+    if (translation_index_ >= translations_.size()) return nullptr;
+    return &translations_[translation_index_].qualities;
+  }
+
+  void play() {
+    if (translations_.empty() || devices_.empty() || device_index_ >= devices_.size()) {
+      note_text_ = devices_.empty() ? plugin_->text("no_devices") : plugin_->text("error");
+      render();
+      return;
+    }
+    const auto &translation = translations_[translation_index_];
+    const auto &qualities = translation.qualities;
+    const int quality = qualities[std::min(quality_index_, qualities.size() - 1)];
+    JsonDocument request;
+    request["ask"] = "call_service:filmix_dlna.command";
+    request["data"]["command"] = "play_movie";
+    request["data"]["url"] = selected_url_;
+    request["data"]["quality"] = quality;
+    request["data"]["translation"] = translation.name;
+    request["data"]["device_id"] = devices_[device_index_].id;
+    play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
+    note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("error");
+    render();
+  }
+
+  void render() {
+    ui::set_text(header_, page_ == Page::SEARCH ? plugin_->text("search_prompt") :
+                 page_ == Page::RESULTS ? plugin_->text("choose_result") : selected_title_);
+    ui::set_text(note_, note_text_);
+    for (auto *row : result_rows_) lv_obj_add_flag(row, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(voice_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(quality_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(device_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(action_, LV_OBJ_FLAG_HIDDEN);
+
+    if (page_ == Page::SEARCH) {
+      lv_obj_clear_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
+      ui::set_text(query_label_, query_.empty() ? "_" : query_);
+      ui::set_text(keyboard_, "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\n⌫                 SPACE              SEARCH");
+    } else if (page_ == Page::RESULTS) {
+      for (int i = 0; i < static_cast<int>(results_.size()) && i < MAX_RESULTS; ++i) {
+        lv_obj_clear_flag(result_rows_[i], LV_OBJ_FLAG_HIDDEN);
+        ui::set_text(result_rows_[i], std::to_string(i + 1) + ". " + results_[i].title);
+      }
+    } else {
+      lv_obj_clear_flag(voice_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(quality_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(device_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(action_, LV_OBJ_FLAG_HIDDEN);
+      const std::string voice = translations_.empty() ? plugin_->text("loading") :
+        translations_[translation_index_].name;
+      const auto *qualities = selected_qualities();
+      const std::string quality = qualities && !qualities->empty()
+        ? std::to_string((*qualities)[std::min(quality_index_, qualities->size() - 1)]) + "p" : "-";
+      const std::string device = devices_.empty() ? plugin_->text("no_devices") :
+        devices_[device_index_].name;
+      ui::set_text(voice_, std::string(plugin_->text("choose_translation")) + ": " + voice + "  ›");
+      ui::set_text(quality_, std::string(plugin_->text("choose_quality")) + ": " + quality + "  ›");
+      ui::set_text(device_, std::string(plugin_->text("choose_device")) + ": " + device + "  ›");
+      ui::set_text(action_, plugin_->text("play"));
+    }
+  }
+
+  Filmix *plugin_;
+  lv_obj_t *parent_{}, *header_{}, *note_{}, *query_label_{}, *keyboard_{}, *voice_{}, *quality_{}, *device_{}, *action_{};
+  lv_obj_t *result_rows_[MAX_RESULTS]{};
+  int width_ = 0, height_ = 0, result_step_ = 38;
+  Page page_ = Page::SEARCH;
+  std::string query_, note_text_, selected_url_, selected_title_;
+  std::vector<Result> results_;
+  std::vector<Device> devices_;
+  std::vector<Translation> translations_;
+  size_t translation_index_ = 0, quality_index_ = 0, device_index_ = 0;
+  uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0;
+};
+
+void Filmix::setup() {
+  add_tile("browse", [this]() { return new FilmixTile(this); });
+  add_card("browse", [this]() { return new FilmixCard(this); }, true);
+}
+
+void Filmix::on_message(JsonObjectConst message) {
+  if (open_card_) open_card_->answer(message);
+}
+
+}  // namespace esphome::filmix
