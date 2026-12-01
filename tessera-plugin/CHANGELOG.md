@@ -1,4 +1,8 @@
 # Changelog
 
+## 0.1.1 - 2026-12-01
+- Select a season and episode of a series, as well as a movie.
+- Cycle through voice translations, quality and discovered DLNA renderers before playback.
+
 ## 0.1.0 - 2026-12-01
 - First beta: search Filmix, select a movie translation and quality, choose a DLNA renderer and start playback through Home Assistant.
