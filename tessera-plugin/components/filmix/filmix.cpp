@@ -67,6 +67,8 @@ class FilmixCard : public tessera::Card {
     lv_obj_set_style_text_line_space(
         keyboard_, std::max(0, keyboard_row_height_ - ui::line_height(Font::BODY)), 0);
     voice_ = make_label(Font::BODY_LARGE, 0, ui::px(58));
+    season_ = make_label(Font::BODY_LARGE, 0, ui::px(100));
+    episode_ = make_label(Font::BODY_LARGE, 0, ui::px(142));
     quality_ = make_label(Font::BODY_LARGE, 0, ui::px(100));
     device_ = make_label(Font::BODY_LARGE, 0, ui::px(142));
     action_ = make_label(Font::TITLE, 0, ui::px(190));
@@ -87,6 +89,8 @@ class FilmixCard : public tessera::Card {
     ui::set_color(query_label_, theme::INK);
     ui::set_color(keyboard_, theme::MUTED);
     ui::set_color(voice_, theme::INK);
+    ui::set_color(season_, theme::INK);
+    ui::set_color(episode_, theme::INK);
     ui::set_color(quality_, theme::INK);
     ui::set_color(device_, theme::INK);
     ui::set_color(action_, theme::INK);
@@ -113,13 +117,32 @@ class FilmixCard : public tessera::Card {
         note_text_ = plugin_->text("search_prompt");
         render();
       } else if (point.y < ui::px(94)) {
-        if (!translations_.empty()) translation_index_ = (translation_index_ + 1) % translations_.size();
+        if (!translations_.empty()) {
+          translation_index_ = (translation_index_ + 1) % translations_.size();
+          season_index_ = episode_index_ = quality_index_ = 0;
+        }
         render();
-      } else if (point.y < ui::px(136)) {
+      } else if (series_mode_ && point.y < ui::px(136)) {
+        const auto *seasons = selected_seasons();
+        if (seasons && !seasons->empty()) {
+          season_index_ = (season_index_ + 1) % seasons->size();
+          episode_index_ = quality_index_ = 0;
+        }
+        render();
+      } else if (series_mode_ && point.y < ui::px(178)) {
+        const auto *episodes = selected_episodes();
+        if (episodes && !episodes->empty()) {
+          episode_index_ = (episode_index_ + 1) % episodes->size();
+          quality_index_ = 0;
+        }
+        render();
+      } else if ((!series_mode_ && point.y < ui::px(136)) ||
+                 (series_mode_ && point.y < ui::px(220))) {
         const auto *qualities = selected_qualities();
         if (qualities && !qualities->empty()) quality_index_ = (quality_index_ + 1) % qualities->size();
         render();
-      } else if (point.y < ui::px(178)) {
+      } else if ((!series_mode_ && point.y < ui::px(178)) ||
+                 (series_mode_ && point.y < ui::px(262))) {
         if (!devices_.empty()) device_index_ = (device_index_ + 1) % devices_.size();
         render();
       } else {
@@ -202,11 +225,18 @@ class FilmixCard : public tessera::Card {
       // This beta screen UI is movie-first. Keep the result visible and explain that episodic selection is the next
       // interface step rather than offering a misleading Play button.
       if (message["ok"] | false) {
-        note_text_ = plugin_->text("series_not_ready");
+        parse_series(message["result"].as<JsonObjectConst>());
+        if (!translations_.empty()) {
+          page_ = Page::OPTIONS;
+          note_text_ = plugin_->text("choose_option");
+        } else {
+          page_ = Page::SEARCH;
+          note_text_ = plugin_->text("series_not_ready");
+        }
       } else {
+        page_ = Page::SEARCH;
         note_text_ = plugin_->text("error");
       }
-      page_ = Page::SEARCH;
       render();
       return;
     }
@@ -235,9 +265,18 @@ class FilmixCard : public tessera::Card {
     std::string id;
     std::string name;
   };
+  struct Episode {
+    int number = 0;
+    std::vector<int> qualities;
+  };
+  struct Season {
+    int number = 0;
+    std::vector<Episode> episodes;
+  };
   struct Translation {
     std::string name;
     std::vector<int> qualities;
+    std::vector<Season> seasons;
   };
 
   lv_obj_t *make_label(Font font, int x, int y) {
@@ -314,6 +353,7 @@ class FilmixCard : public tessera::Card {
 
   void parse_movie(JsonObjectConst result) {
     selected_title_ = result["title"] | selected_title_;
+    series_mode_ = false;
     translations_.clear();
     for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
       Translation translation;
@@ -324,31 +364,95 @@ class FilmixCard : public tessera::Card {
       }
       if (!translation.name.empty() && !translation.qualities.empty()) translations_.push_back(translation);
     }
-    translation_index_ = 0;
-    quality_index_ = 0;
+    translation_index_ = season_index_ = episode_index_ = quality_index_ = 0;
+  }
+
+  void parse_series(JsonObjectConst result) {
+    selected_title_ = result["title"] | selected_title_;
+    series_mode_ = true;
+    translations_.clear();
+    for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
+      Translation translation;
+      translation.name = item["translation"] | "";
+      for (JsonObjectConst season_item : item["seasons"].as<JsonArrayConst>()) {
+        Season season;
+        season.number = season_item["season"] | 0;
+        for (JsonObjectConst episode_item : season_item["episodes"].as<JsonArrayConst>()) {
+          Episode episode;
+          episode.number = episode_item["episode"] | 0;
+          for (JsonVariantConst quality : episode_item["qualities"].as<JsonArrayConst>()) {
+            const int value = quality | 0;
+            if (value > 0) episode.qualities.push_back(value);
+          }
+          if (episode.number > 0 && !episode.qualities.empty()) season.episodes.push_back(episode);
+        }
+        if (season.number > 0 && !season.episodes.empty()) translation.seasons.push_back(season);
+      }
+      if (!translation.name.empty() && !translation.seasons.empty()) translations_.push_back(translation);
+    }
+    translation_index_ = season_index_ = episode_index_ = quality_index_ = 0;
+  }
+
+  const std::vector<Season> *selected_seasons() const {
+    if (translation_index_ >= translations_.size()) return nullptr;
+    return &translations_[translation_index_].seasons;
+  }
+
+  const std::vector<Episode> *selected_episodes() const {
+    const auto *seasons = selected_seasons();
+    if (!seasons || season_index_ >= seasons->size()) return nullptr;
+    return &(*seasons)[season_index_].episodes;
+  }
+
+  const Season *selected_season() const {
+    const auto *seasons = selected_seasons();
+    if (!seasons || season_index_ >= seasons->size()) return nullptr;
+    return &(*seasons)[season_index_];
+  }
+
+  const Episode *selected_episode() const {
+    const auto *episodes = selected_episodes();
+    if (!episodes || episode_index_ >= episodes->size()) return nullptr;
+    return &(*episodes)[episode_index_];
   }
 
   const std::vector<int> *selected_qualities() const {
+    if (series_mode_) {
+      const auto *episode = selected_episode();
+      return episode ? &episode->qualities : nullptr;
+    }
     if (translation_index_ >= translations_.size()) return nullptr;
     return &translations_[translation_index_].qualities;
   }
 
   void play() {
-    if (translations_.empty() || devices_.empty() || device_index_ >= devices_.size()) {
+    const auto *qualities = selected_qualities();
+    if (translations_.empty() || !qualities || qualities->empty() ||
+        devices_.empty() || device_index_ >= devices_.size()) {
       note_text_ = devices_.empty() ? plugin_->text("no_devices") : plugin_->text("error");
       render();
       return;
     }
     const auto &translation = translations_[translation_index_];
-    const auto &qualities = translation.qualities;
-    const int quality = qualities[std::min(quality_index_, qualities.size() - 1)];
+    const int quality = (*qualities)[std::min(quality_index_, qualities->size() - 1)];
     JsonDocument request;
     request["ask"] = "call_service:filmix_dlna.command";
-    request["data"]["command"] = "play_movie";
+    request["data"]["command"] = series_mode_ ? "play_episode" : "play_movie";
     request["data"]["url"] = selected_url_;
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
     request["data"]["device_id"] = devices_[device_index_].id;
+    if (series_mode_) {
+      const auto *season = selected_season();
+      const auto *episode = selected_episode();
+      if (!season || !episode) {
+        note_text_ = plugin_->text("error");
+        render();
+        return;
+      }
+      request["data"]["season"] = season->number;
+      request["data"]["episode"] = episode->number;
+    }
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("error");
     render();
@@ -365,6 +469,8 @@ class FilmixCard : public tessera::Card {
     lv_obj_add_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(voice_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(season_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(episode_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(quality_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(device_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(action_, LV_OBJ_FLAG_HIDDEN);
@@ -394,12 +500,31 @@ class FilmixCard : public tessera::Card {
       ui::set_text(voice_, std::string(plugin_->text("choose_translation")) + ": " + voice + "  ›");
       ui::set_text(quality_, std::string(plugin_->text("choose_quality")) + ": " + quality + "  ›");
       ui::set_text(device_, std::string(plugin_->text("choose_device")) + ": " + device + "  ›");
+      if (series_mode_) {
+        lv_obj_clear_flag(season_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(episode_, LV_OBJ_FLAG_HIDDEN);
+        const auto *season = selected_season();
+        const auto *episode = selected_episode();
+        ui::set_text(season_, std::string(plugin_->text("choose_season")) + ": " +
+          (season ? std::to_string(season->number) : "-") + "  ›");
+        ui::set_text(episode_, std::string(plugin_->text("choose_episode")) + ": " +
+          (episode ? std::to_string(episode->number) : "-") + "  ›");
+        lv_obj_set_pos(season_, 0, ui::px(100));
+        lv_obj_set_pos(episode_, 0, ui::px(142));
+        lv_obj_set_pos(quality_, 0, ui::px(184));
+        lv_obj_set_pos(device_, 0, ui::px(226));
+        lv_obj_set_pos(action_, 0, ui::px(268));
+      } else {
+        lv_obj_set_pos(quality_, 0, ui::px(100));
+        lv_obj_set_pos(device_, 0, ui::px(142));
+        lv_obj_set_pos(action_, 0, ui::px(190));
+      }
       ui::set_text(action_, plugin_->text("play"));
     }
   }
 
   Filmix *plugin_;
-  lv_obj_t *parent_{}, *header_{}, *note_{}, *query_label_{}, *keyboard_{}, *voice_{}, *quality_{}, *device_{}, *action_{};
+  lv_obj_t *parent_{}, *header_{}, *note_{}, *query_label_{}, *keyboard_{}, *voice_{}, *season_{}, *episode_{}, *quality_{}, *device_{}, *action_{};
   lv_obj_t *result_rows_[MAX_RESULTS]{};
   int width_ = 0, height_ = 0, result_step_ = 38, keyboard_row_height_ = 0;
   Page page_ = Page::SEARCH;
@@ -407,7 +532,8 @@ class FilmixCard : public tessera::Card {
   std::vector<Result> results_;
   std::vector<Device> devices_;
   std::vector<Translation> translations_;
-  size_t translation_index_ = 0, quality_index_ = 0, device_index_ = 0;
+  size_t translation_index_ = 0, season_index_ = 0, episode_index_ = 0, quality_index_ = 0, device_index_ = 0;
+  bool series_mode_ = false;
   uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0;
 };
 
