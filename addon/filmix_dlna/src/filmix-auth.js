@@ -60,6 +60,86 @@ export class FilmixAuthClient {
     return response;
   }
 
+
+  async getPlayerDataForUrl(pageUrl) {
+    const page = new URL(String(pageUrl || ""));
+    if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) ||
+        !/\\/\\d+-[^/]+\\.html$/i.test(page.pathname)) {
+      throw new Error("A valid Filmix movie or series page URL is required");
+    }
+    await this.ensureAuthenticated();
+    const postId = page.pathname.match(/\\/(\\d+)-[^/]+\\.html$/i)[1];
+    const body = new URLSearchParams({ post_id: postId, showfull: "true" });
+    const response = await this.request(this.baseUrl + "/api/movies/player-data?t=" + Date.now(), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "Referer": page.toString(),
+        "Origin": this.baseUrl,
+        "X-Requested-With": "XMLHttpRequest",
+        "Accept": "application/json, text/javascript, */*; q=0.01"
+      },
+      body: body.toString()
+    });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!response.ok) throw new Error("Filmix player-data returned HTTP " + response.status);
+    const text = new TextDecoder("windows-1251").decode(bytes);
+    let data;
+    try { data = JSON.parse(text); } catch {
+      this.authenticated = false;
+      throw new Error("Filmix returned an unreadable player-data response");
+    }
+    if (!data?.message) throw new Error("Filmix player-data response has no movie information");
+    return data;
+  }
+
+  async search(query) {
+    const term = String(query || "").trim();
+    if (term.length < 2) throw new Error("Search query must contain at least 2 characters");
+    await this.ensureAuthenticated();
+    const url = new URL(this.baseUrl + "/index.php");
+    url.searchParams.set("do", "search");
+    url.searchParams.set("subaction", "search");
+    url.searchParams.set("story", term);
+    const response = await this.request(url.toString(), {
+      headers: { Accept: "text/html,application/xhtml+xml" }
+    });
+    if (!response.ok) throw new Error("Filmix search returned HTTP " + response.status);
+    const html = new TextDecoder("windows-1251").decode(Buffer.from(await response.arrayBuffer()));
+    const results = [];
+    const seen = new Set();
+    const anchors = html.matchAll(/<a\\b([^>]*?)href\\s*=\\s*["']([^"']+)["']([^>]*)>([\\s\\S]*?)<\\/a>/gi);
+    for (const match of anchors) {
+      let page;
+      try { page = new URL(match[2].replace(/&amp;/g, "&"), this.baseUrl); } catch { continue; }
+      if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) ||
+          !/\\/\\d+-[^/]+\\.html$/i.test(page.pathname)) continue;
+      page.search = "";
+      page.hash = "";
+      const canonical = page.toString();
+      if (seen.has(canonical)) continue;
+      seen.add(canonical);
+      const attrs = match[1] + " " + match[3];
+      const titleAttr = attrs.match(/\\btitle\\s*=\\s*["']([^"']+)["']/i)?.[1];
+      const title = String(titleAttr || match[4].replace(/<[^>]*>/g, " "))
+        .replace(/&nbsp;/gi, " ").replace(/&amp;/g, "&")
+        .replace(/&quot;/g, '"').replace(/&#0*39;/g, "'")
+        .replace(/\\s+/g, " ").trim();
+      if (!title) continue;
+      results.push({ title: title.slice(0, 240), url: canonical });
+      if (results.length >= 30) break;
+    }
+    return results;
+  }
+
+  async ensureAuthenticated() {
+    if (this.authenticated && this.hasAuthCookies()) return;
+    if (!this.login || !this.password) {
+      throw new Error("Filmix login and password are not configured in add-on settings");
+    }
+    await this.authenticate(false);
+  }
+
   async authenticate(force = false) {
     if (this.authenticated && !force) {
       return { authenticated: true, checkedAt: this.lastCheckedAt };
