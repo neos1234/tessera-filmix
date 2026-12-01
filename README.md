@@ -17,7 +17,7 @@ The add-on runs with host networking so SSDP multicast discovery can reach TVs a
 
 ## Filmix account authentication
 
-The add-on uses Filmix username/password authentication. Enter credentials in the add-on configuration page; they are passed to the backend as environment variables and are never sent to the Tessera browser UI.
+The add-on uses Filmix username/password authentication. Enter credentials in the add-on configuration page; they are passed to the backend as environment variables and are never sent to the Tessera browser UI. Set a long random `api_key` in the same options page: every control endpoint requires it in the `X-API-Key` header or as a Bearer token. `/api/health` is the only unauthenticated endpoint.
 
 - `GET /api/filmix/status` — reports whether credentials are configured and whether an in-memory session is active.
 - `POST /api/filmix/authenticate` — performs a fresh login against the configured Filmix base URL.
@@ -37,7 +37,7 @@ Initial repository scaffold. The first implementation milestone is:
 
 ## Installation
 
-This repository is intended to be added to Home Assistant as an add-on repository once the add-on is ready for installation. The add-on configuration is under `addon/filmix_dlna/`.
+This repository is intended to be added to Home Assistant as an add-on repository once the add-on is ready for installation. The add-on configuration is under `addon/filmix_dlna/`. The current scaffold is not yet a complete playback add-on.
 
 ## Configuration
 
