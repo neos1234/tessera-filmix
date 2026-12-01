@@ -5,11 +5,10 @@ import logging
 import aiohttp
 import voluptuous as vol
 
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
-from homeassistant.util import dt as dt_util
 
 from .const import CONF_API_KEY, CONF_BASE_URL, DOMAIN
 
@@ -144,7 +143,7 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
             "command",
             handle_command,
             schema=COMMAND_SCHEMA,
-            supports_response=True,
+            supports_response=SupportsResponse.ONLY,
         )
     return True
 
