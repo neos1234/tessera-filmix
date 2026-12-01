@@ -1,5 +1,5 @@
 name: Tessera Filmix DLNA
-version: "0.4.6"
+version: "0.4.7"
 slug: tessera_filmix_dlna
 description: Filmix catalogue and DLNA playback service for Tessera
 url: https://github.com/neos1234/tessera-filmix
