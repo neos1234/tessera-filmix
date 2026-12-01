@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.7 - 2026-12-01
+## 0.1.7
 - Lower the required plugin API to 0.24; Filmix uses no API features introduced after 0.24, allowing the stable Tessera app to build it.
 
 
