@@ -66,12 +66,15 @@ export class FilmixAuthClient {
 
   async getPlayerDataForUrl(pageUrl) {
     const page = new URL(String(pageUrl || ""));
-    if (!/^https?:$/.test(page.protocol) || !/(^|\.)filmix\./i.test(page.hostname) ||
-        !/\/\d+-[^/]+\.html$/i.test(page.pathname)) {
+    const moviePath = page.pathname.match(/(?:^|\\/)(\\d+)-[^/]+\\.html\\/?$/i);
+    if (!/^https?:$/.test(page.protocol) || !/(^|\\.)filmix\\./i.test(page.hostname) || !moviePath) {
       throw new Error("A valid Filmix movie or series page URL is required");
     }
+    // Filmix search links may include a trailing slash; canonicalize the page URL
+    // before using it as the player-data referer.
+    page.pathname = page.pathname.replace(/\\/$/, "");
     await this.ensureAuthenticated();
-    const postId = page.pathname.match(/\/(\d+)-[^/]+\.html$/i)[1];
+    const postId = moviePath[1];
     const body = new URLSearchParams({ post_id: postId, showfull: "true" });
     const response = await this.request(this.baseUrl + "/api/movies/player-data?t=" + Date.now(), {
       method: "POST",
