@@ -15,6 +15,8 @@ from .const import CONF_API_KEY, CONF_BASE_URL, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
+SEARCH_SCHEMA = vol.Schema({vol.Required("query"): str})
+
 COMMAND_SCHEMA = vol.Schema(
     {
         vol.Required("command"): vol.In(
@@ -63,6 +65,10 @@ class FilmixClient:
         except (aiohttp.ClientError, TimeoutError) as err:
             raise HomeAssistantError(f"Cannot reach Filmix add-on: {err}") from err
 
+    async def search(self, query: str):
+        result = await self.request("GET", "/api/filmix/search", params={"q": query})
+        return {"results": (result.get("results") or [])[:6]}
+
     async def command(self, data: dict):
         command = data["command"]
         url = data.get("url", "")
@@ -72,8 +78,7 @@ class FilmixClient:
                 command, len(url), url
             )
         if command == "search":
-            result = await self.request("GET", "/api/filmix/search", params={"q": data.get("query", "")})
-            return {"results": (result.get("results") or [])[:6]}
+            return await self.search(data.get("query", ""))
         if command == "movie":
             return await self.request("GET", "/api/filmix/movie", params={"url": url})
         if command == "series":
@@ -154,6 +159,22 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
             schema=COMMAND_SCHEMA,
             supports_response=SupportsResponse.ONLY,
         )
+
+    if not hass.services.has_service(DOMAIN, "search"):
+        async def handle_search(call: ServiceCall):
+            clients = hass.data.get(DOMAIN, {})
+            if not clients:
+                raise HomeAssistantError("Filmix DLNA is not configured")
+            active = next(iter(clients.values()))
+            return await active.search(call.data["query"])
+
+        hass.services.async_register(
+            DOMAIN,
+            "search",
+            handle_search,
+            schema=SEARCH_SCHEMA,
+            supports_response=SupportsResponse.ONLY,
+        )
     return True
 
 
@@ -162,5 +183,6 @@ async def async_unload_entry(hass: HomeAssistant, entry) -> bool:
     clients.pop(entry.entry_id, None)
     if not clients:
         hass.services.async_remove(DOMAIN, "command")
+        hass.services.async_remove(DOMAIN, "search")
         hass.data.pop(DOMAIN, None)
     return True
