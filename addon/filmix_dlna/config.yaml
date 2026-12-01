@@ -25,11 +25,13 @@ options:
   filmix_base_url: "https://filmix.gg"
   filmix_login: ""
   filmix_password: ""
+  public_base_url: ""
   api_key: ""
   log_level: info
 schema:
   filmix_base_url: str
   filmix_login: str
   filmix_password: password
+  public_base_url: str
   api_key: password
   log_level: list(trace|debug|info|warning|error)
