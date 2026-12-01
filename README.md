@@ -62,7 +62,7 @@ In Tessera, choose Plugins → Add with a link and add:
 
 Install the plugin on the screen, build the firmware, then add the Filmix tile to a page. The plugin uses the Home Assistant service `filmix_dlna.command`; the API key remains in the integration and is not embedded in screen firmware.
 
-The first beta provides Filmix search, movie voice/quality selection, DLNA renderer selection and movie playback. Series episode selection and hardware verification are still pending. The JC4880P443C board profile must be supported by the installed Tessera version for the firmware build to succeed.
+The first beta provides Filmix search, movie and series episode selection, voice/quality selection, DLNA renderer selection, playback and Pause/Resume/Stop controls. End-to-end hardware verification is still pending. The JC4880P443C board profile must be supported by the installed Tessera version for the firmware build to succeed.
 
 ## Filmix account authentication
 
