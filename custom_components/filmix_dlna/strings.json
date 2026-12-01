@@ -1,0 +1,22 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Filmix DLNA",
+        "description": "Enter the local URL of the Tessera Filmix add-on and its API key.",
+        "data": {
+          "base_url": "Add-on URL",
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "invalid_url": "Enter a valid HTTP(S) URL.",
+      "invalid_auth": "The API key was rejected.",
+      "cannot_connect": "Cannot connect to the Filmix add-on."
+    },
+    "abort": {
+      "already_configured": "This add-on is already configured."
+    }
+  }
+}
