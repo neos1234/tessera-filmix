@@ -117,6 +117,8 @@ class FilmixCard : public tessera::Card {
       else if (point.y < ui::px(136)) send_transport("resume");
       else if (point.y < ui::px(178)) send_transport("stop");
       else {
+        query_.clear();
+        results_.clear();
         page_ = Page::SEARCH;
         note_text_ = plugin_->text("search_prompt");
         render();
@@ -155,7 +157,12 @@ class FilmixCard : public tessera::Card {
         render();
       } else if ((!series_mode_ && point.y < ui::px(178)) ||
                  (series_mode_ && point.y < ui::px(262))) {
-        if (!devices_.empty()) device_index_ = (device_index_ + 1) % devices_.size();
+        if (devices_.empty()) {
+          ask_devices();
+          note_text_ = plugin_->text("discovering");
+        } else {
+          device_index_ = (device_index_ + 1) % devices_.size();
+        }
         render();
       } else {
         play();
