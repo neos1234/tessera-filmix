@@ -13,14 +13,31 @@ Browse Filmix from a Tessera screen and send playback to a DLNA television or pr
 
 ## Set up
 
-1. Install the Tessera Filmix add-on and set its Filmix login/password, API key and `public_base_url`.
-2. Copy `custom_components/filmix_dlna` into `/config/custom_components/filmix_dlna` and restart Home Assistant.
-3. Add the **Filmix DLNA** integration from Settings → Devices & services. Enter the add-on URL (for example `http://192.168.1.20:8099`) and the same API key configured in the add-on.
-4. In Tessera open Plugins → Add with a link and add `https://github.com/neos1234/tessera-filmix`.
-5. Install the Filmix plugin on the screen, build the firmware, then add the Filmix tile to a page.
+### 1. Install the Home Assistant add-on
+
+Install the Tessera Filmix add-on from this repository and configure its Filmix login/password, API key and `public_base_url`.
+
+### 2. Install the Home Assistant integration through HACS
+
+1. Open **HACS → Integrations**.
+2. Open the menu in the upper-right corner and choose **Custom repositories**.
+3. Add `https://github.com/neos1234/tessera-filmix` and select category **Integration**.
+4. Find **Filmix DLNA** in HACS and install it.
+5. Restart Home Assistant.
+
+If HACS does not show the integration immediately, reload the HACS integrations list.
+
+### 3. Configure the integration
+
+1. Open **Settings → Devices & services → Add integration**.
+2. Search for **Filmix DLNA**.
+3. Enter the add-on URL (for example `http://192.168.1.20:8099`) and the same API key configured in the add-on.
+
+### 4. Install the Tessera plugin
+
+In Tessera open **Plugins → Add with a link** and add `https://github.com/neos1234/tessera-filmix`. Install the Filmix plugin on the screen, build the firmware, then add the Filmix tile to a page.
 
 The API key is stored by Home Assistant in the integration config entry. It is not compiled into the screen firmware and is never sent to Filmix.
-
 ## Use
 
 Tap the Filmix tile. Search with the Russian or English on-screen keyboard, choose a movie or series, cycle through voice translation, season/episode (for series), quality and discovered DLNA renderers, then tap Play. If no TV is found, tap the TV row to retry DLNA discovery. After playback starts, use the Pause, Resume and Stop rows on the screen. Choosing New Search clears the previous query. The integration calls the add-on through the local network. Filmix requests and upstream media use the configured HTTP proxy; SSDP, UPnP and the TV's connection to the local stream remain on the LAN.
