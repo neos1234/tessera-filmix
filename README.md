@@ -84,11 +84,11 @@ Implemented in the current scaffold:
 4. Filmix username/password authentication endpoint.
 5. API-key protection for local control endpoints.
 
-Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, HTTP proxy support for Filmix and media upstream requests, UPnP AVTransport control, a Home Assistant service integration, and a first beta Tessera screen plugin for movie search and casting. Still to implement: end-to-end hardware verification. The plugin and renderer have not yet been tested on the JC4880P443C.
+Implemented: Filmix DLE search, movie source/quality discovery, series season/episode discovery, temporary local stream URLs with HTTP Range proxying, HTTP proxy support for Filmix and media upstream requests, UPnP AVTransport control, a Home Assistant service integration, and a Tessera screen plugin for movie/series search, episode selection, DLNA casting and transport controls. Still to implement: end-to-end hardware verification. The plugin and renderer have not yet been tested on the JC4880P443C.
 
 ## Installation
 
-This repository is intended to be added to Home Assistant as an add-on repository once the add-on is ready for installation. The add-on configuration is under `addon/filmix_dlna/`. The current scaffold is not yet a complete playback add-on.
+This repository contains the Home Assistant add-on, the `filmix_dlna` custom integration and the Tessera screen plugin. Treat the current release as beta until the automated checks and a real playback test on the target panel and TV have passed.
 
 ## Configuration
 
