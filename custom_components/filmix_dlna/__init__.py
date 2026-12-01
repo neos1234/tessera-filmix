@@ -1,6 +1,7 @@
 """Home Assistant services for the local Tessera Filmix DLNA add-on."""
 
 import logging
+import asyncio
 
 import aiohttp
 import voluptuous as vol
@@ -24,7 +25,7 @@ COMMAND_SCHEMA = vol.Schema(
         ),
         vol.Optional("query"): str,
         vol.Optional("url"): str,
-        vol.Optional("quality"): str,
+        vol.Optional("quality"): vol.Coerce(str),
         vol.Optional("translation"): str,
         vol.Optional("device_id"): str,
         vol.Optional("season"): vol.Coerce(int),
@@ -73,6 +74,8 @@ class FilmixClient:
         if command == "series":
             return await self.request("GET", "/api/filmix/series", params={"url": url})
         if command == "devices":
+            await self.request("POST", "/api/dlna/discover", payload={})
+            await asyncio.sleep(2)
             result = await self.request("GET", "/api/dlna/devices")
             return {"devices": (result.get("devices") or [])[:8]}
         if command == "discover":
