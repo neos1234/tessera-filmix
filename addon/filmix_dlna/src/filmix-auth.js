@@ -14,7 +14,7 @@ function responseCookies(headers) {
 export class FilmixAuthClient {
   constructor({ baseUrl, login, password }) {
     const parsed = new URL(baseUrl);
-    if (!/^https?:$/.test(parsed.protocol) || !/(^|\\.)filmix\\./i.test(parsed.hostname)) {
+    if (!/^https?:$/.test(parsed.protocol) || !/(^|\.)filmix\./i.test(parsed.hostname)) {
       throw new Error("Filmix base URL must use an official Filmix host");
     }
     this.baseUrl = parsed.origin;
