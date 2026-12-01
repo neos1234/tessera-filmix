@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.8 - 2026-12-02
+- Add the ESPHome component schema required to load Filmix from the plugin repository.
+
 ## 0.1.7
 - Lower the required plugin API to 0.24; Filmix uses no API features introduced after 0.24, allowing the stable Tessera app to build it.
 
