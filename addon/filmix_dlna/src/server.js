@@ -310,7 +310,7 @@ app.post("/api/filmix/play", async (req, res) => {
       mimeType: inferMimeType(selected.variant.url),
       expiresAt
     });
-    const playbackUrl = req.protocol + "://" + req.get("host") + "/api/filmix/stream/" + token;
+    const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
