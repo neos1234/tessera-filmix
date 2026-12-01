@@ -23,7 +23,9 @@
     "discovering": "Searching for TVs…",
     "choose_option": "Tap a row to change it",
     "series_not_ready": "Series playback is not available in this beta",
-    "error": "Filmix request failed"
+    "error": "Filmix request failed",
+    "choose_season": "Season",
+    "choose_episode": "Episode"
   },
   "app": {
     "name": "Filmix",
