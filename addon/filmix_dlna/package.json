@@ -1,6 +1,6 @@
 {
   "name": "tessera-filmix-dlna",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
   "description": "Filmix to DLNA bridge for Tessera and Home Assistant",
   "type": "module",
@@ -10,6 +10,7 @@
   "dependencies": {
     "express": "^4.21.2",
     "node-ssdp": "^4.0.1",
-    "undici": "^6.21.1"
+    "undici": "^6.21.1",
+    "iconv-lite": "^0.6.3"
   }
 }
