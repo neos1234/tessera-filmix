@@ -55,4 +55,4 @@ jobs:
       - name: Install checker dependency
         run: python -m pip install pyyaml
       - name: Check plugin
-        run: python .tessera-plugins/tools/check.py "$GITHUB_WORKSPACE/tessera-plugin"
+        run: python .tessera-plugins/tools/check.py "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/tessera-plugin"
