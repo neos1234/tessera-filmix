@@ -16,7 +16,7 @@ Browse Filmix from a Tessera screen and send playback to a DLNA television or pr
 1. Install the Tessera Filmix add-on and set its Filmix login/password, API key and `public_base_url`.
 2. Copy `custom_components/filmix_dlna` into `/config/custom_components/filmix_dlna` and restart Home Assistant.
 3. Add the **Filmix DLNA** integration from Settings → Devices & services. Enter the add-on URL (for example `http://192.168.1.20:8099`) and the same API key configured in the add-on.
-4. In Tessera open Plugins → Add with a link and add `https://github.com/neos1234/tessera-filmix/tree/main/tessera-plugin`.
+4. In Tessera open Plugins → Add with a link and add `https://github.com/neos1234/tessera-filmix`.
 5. Install the Filmix plugin on the screen, build the firmware, then add the Filmix tile to a page.
 
 The API key is stored by Home Assistant in the integration config entry. It is not compiled into the screen firmware and is never sent to Filmix.
