@@ -300,7 +300,9 @@ class FilmixCard : public tessera::Card {
   }
 
   void search() {
-    if (query_.size() < 2) {
+    size_t characters = 0;
+    for (unsigned char ch : query_) if ((ch & 0xC0) != 0x80) ++characters;
+    if (characters < 2) {
       note_text_ = plugin_->text("empty_query");
       return;
     }
@@ -318,22 +320,46 @@ class FilmixCard : public tessera::Card {
     if (y < keyboard_top || keyboard_row_height_ <= 0) return;
     const int row = (y - keyboard_top) / keyboard_row_height_;
     if (row == 0) {
-      static const char *keys = "qwertyuiop";
-      const int col = std::min(9, x * 10 / std::max(1, width_));
-      query_.push_back(keys[col]);
+      if (russian_keyboard_) {
+        static const char *keys[] = {"й","ц","у","к","е","н","г","ш","щ","з","х","ъ"};
+        const int col = std::min(11, x * 12 / std::max(1, width_));
+        query_ += keys[col];
+      } else {
+        static const char *keys = "qwertyuiop";
+        const int col = std::min(9, x * 10 / std::max(1, width_));
+        query_.push_back(keys[col]);
+      }
     } else if (row == 1) {
-      static const char *keys = "asdfghjkl";
-      const int col = std::min(8, x * 9 / std::max(1, width_));
-      query_.push_back(keys[col]);
+      if (russian_keyboard_) {
+        static const char *keys[] = {"ф","ы","в","а","п","р","о","л","д","ж","э"};
+        const int col = std::min(10, x * 11 / std::max(1, width_));
+        query_ += keys[col];
+      } else {
+        static const char *keys = "asdfghjkl";
+        const int col = std::min(8, x * 9 / std::max(1, width_));
+        query_.push_back(keys[col]);
+      }
     } else if (row == 2) {
-      static const char *keys = "zxcvbnm";
-      const int col = std::min(6, x * 7 / std::max(1, width_));
-      query_.push_back(keys[col]);
+      if (russian_keyboard_) {
+        static const char *keys[] = {"я","ч","с","м","и","т","ь","б","ю","ё"};
+        const int col = std::min(9, x * 10 / std::max(1, width_));
+        query_ += keys[col];
+      } else {
+        static const char *keys = "zxcvbnm";
+        const int col = std::min(6, x * 7 / std::max(1, width_));
+        query_.push_back(keys[col]);
+      }
     } else if (row == 3) {
-      if (x < width_ / 3) {
-        if (!query_.empty()) query_.pop_back();
-      } else if (x < (width_ * 2) / 3) {
+      if (x < width_ / 4) {
+        if (!query_.empty()) {
+          size_t pos = query_.size() - 1;
+          while (pos > 0 && (static_cast<unsigned char>(query_[pos]) & 0xC0) == 0x80) --pos;
+          query_.erase(pos);
+        }
+      } else if (x < width_ / 2) {
         query_.push_back(' ');
+      } else if (x < (width_ * 3) / 4) {
+        russian_keyboard_ = !russian_keyboard_;
       } else {
         search();
       }
@@ -479,7 +505,9 @@ class FilmixCard : public tessera::Card {
       lv_obj_clear_flag(query_label_, LV_OBJ_FLAG_HIDDEN);
       lv_obj_clear_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
       ui::set_text(query_label_, query_.empty() ? "_" : query_);
-      ui::set_text(keyboard_, "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\nDEL                 SPACE              SEARCH");
+      ui::set_text(keyboard_, russian_keyboard_
+        ? "Й Ц У К Е Н Г Ш Щ З Х Ъ\n Ф Ы В А П Р О Л Д Ж Э\n  Я Ч С М И Т Ь Б Ю Ё\nDEL     SPACE     EN     SEARCH"
+        : "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\nDEL     SPACE     RU     SEARCH");
     } else if (page_ == Page::RESULTS) {
       for (int i = 0; i < static_cast<int>(results_.size()) && i < MAX_RESULTS; ++i) {
         lv_obj_clear_flag(result_rows_[i], LV_OBJ_FLAG_HIDDEN);
@@ -533,7 +561,7 @@ class FilmixCard : public tessera::Card {
   std::vector<Device> devices_;
   std::vector<Translation> translations_;
   size_t translation_index_ = 0, season_index_ = 0, episode_index_ = 0, quality_index_ = 0, device_index_ = 0;
-  bool series_mode_ = false;
+  bool series_mode_ = false, russian_keyboard_ = true;
   uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0;
 };
 
