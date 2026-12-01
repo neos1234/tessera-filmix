@@ -25,7 +25,15 @@
     "series_not_ready": "Series playback is not available in this beta",
     "error": "Filmix request failed",
     "choose_season": "Season",
-    "choose_episode": "Episode"
+    "choose_episode": "Episode",
+    "playback_title": "DLNA playback",
+    "pause": "PAUSE",
+    "resume": "RESUME",
+    "stop": "STOP",
+    "search_again": "SEARCH AGAIN",
+    "paused": "Playback paused",
+    "resumed": "Playback resumed",
+    "stopped": "Playback stopped"
   },
   "app": {
     "name": "Filmix",
