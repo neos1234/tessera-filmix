@@ -22,6 +22,7 @@ jobs:
           node --check src/server.js
           node --check src/filmix-auth.js
           node --check src/filmix-player.js
+          npm test
 
   home-assistant-integration:
     name: Home Assistant integration syntax
