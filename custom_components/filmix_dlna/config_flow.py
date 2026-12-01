@@ -11,7 +11,7 @@ from .const import CONF_API_KEY, CONF_BASE_URL, DOMAIN
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_BASE_URL, default="http://homeassistant.local:8099"): str,
+        vol.Required(CONF_BASE_URL, default="http://192.168.1.99:8099"): str,
         vol.Required(CONF_API_KEY): str,
     }
 )
