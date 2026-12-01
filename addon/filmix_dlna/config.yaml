@@ -26,6 +26,7 @@ options:
   filmix_login: ""
   filmix_password: ""
   public_base_url: ""
+  http_proxy: "http://192.168.1.139:10808"
   api_key: ""
   log_level: info
 schema:
@@ -33,5 +34,6 @@ schema:
   filmix_login: str
   filmix_password: password
   public_base_url: str
+  http_proxy: str
   api_key: password
   log_level: list(trace|debug|info|warning|error)
