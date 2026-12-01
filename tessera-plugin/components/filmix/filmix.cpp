@@ -112,6 +112,17 @@ class FilmixCard : public tessera::Card {
       if (row >= 0 && row < static_cast<int>(results_.size())) choose_result(row);
       return;
     }
+    if (page_ == Page::PLAYBACK) {
+      if (point.y < ui::px(94)) send_transport("pause");
+      else if (point.y < ui::px(136)) send_transport("resume");
+      else if (point.y < ui::px(178)) send_transport("stop");
+      else {
+        page_ = Page::SEARCH;
+        note_text_ = plugin_->text("search_prompt");
+        render();
+      }
+      return;
+    }
     if (page_ == Page::OPTIONS) {
       if (point.y < ui::px(42)) {
         page_ = Page::SEARCH;
@@ -153,7 +164,7 @@ class FilmixCard : public tessera::Card {
   }
 
   bool on_back() override {
-    if (page_ == Page::OPTIONS || page_ == Page::RESULTS) {
+    if (page_ == Page::OPTIONS || page_ == Page::RESULTS || page_ == Page::PLAYBACK) {
       page_ = Page::SEARCH;
       note_text_ = plugin_->text("search_prompt");
       render();
@@ -246,6 +257,23 @@ class FilmixCard : public tessera::Card {
       if (message["ok"] | false) {
         const std::string state = message["result"]["state"] | "";
         note_text_ = state == "PLAYING" ? plugin_->text("play_ok") : plugin_->text("playing");
+        page_ = Page::PLAYBACK;
+      } else {
+        note_text_ = plugin_->text("play_failed");
+      }
+      render();
+      return;
+    }
+
+    if (reply == transport_asked_) {
+      transport_asked_ = 0;
+      if (message["ok"] | false) {
+        if (transport_command_ == "pause") note_text_ = plugin_->text("paused");
+        else if (transport_command_ == "resume") note_text_ = plugin_->text("resumed");
+        else {
+          note_text_ = plugin_->text("stopped");
+          page_ = Page::SEARCH;
+        }
       } else {
         note_text_ = plugin_->text("play_failed");
       }
@@ -255,7 +283,7 @@ class FilmixCard : public tessera::Card {
 
  private:
   static constexpr int MAX_RESULTS = 6;
-  enum class Page : uint8_t { SEARCH, RESULTS, OPTIONS };
+  enum class Page : uint8_t { SEARCH, RESULTS, OPTIONS, PLAYBACK };
 
   struct Result {
     std::string title;
@@ -451,6 +479,22 @@ class FilmixCard : public tessera::Card {
     return &translations_[translation_index_].qualities;
   }
 
+  void send_transport(const char *command) {
+    if (devices_.empty() || device_index_ >= devices_.size()) {
+      note_text_ = plugin_->text("no_devices");
+      render();
+      return;
+    }
+    JsonDocument request;
+    request["ask"] = "call_service:filmix_dlna.command";
+    request["data"]["command"] = command;
+    request["data"]["device_id"] = devices_[device_index_].id;
+    transport_command_ = command;
+    transport_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
+    note_text_ = transport_asked_ ? plugin_->text("playing") : plugin_->text("error");
+    render();
+  }
+
   void play() {
     const auto *qualities = selected_qualities();
     if (translations_.empty() || !qualities || qualities->empty() ||
@@ -488,6 +532,7 @@ class FilmixCard : public tessera::Card {
     std::string heading;
     if (page_ == Page::SEARCH) heading = plugin_->text("search_prompt");
     else if (page_ == Page::RESULTS) heading = plugin_->text("choose_result");
+    else if (page_ == Page::PLAYBACK) heading = plugin_->text("playback_title");
     else heading = selected_title_;
     ui::set_text(header_, heading);
     ui::set_text(note_, note_text_);
@@ -513,7 +558,7 @@ class FilmixCard : public tessera::Card {
         lv_obj_clear_flag(result_rows_[i], LV_OBJ_FLAG_HIDDEN);
         ui::set_text(result_rows_[i], std::to_string(i + 1) + ". " + results_[i].title);
       }
-    } else {
+    } else if (page_ == Page::OPTIONS) {
       lv_obj_clear_flag(voice_, LV_OBJ_FLAG_HIDDEN);
       lv_obj_clear_flag(quality_, LV_OBJ_FLAG_HIDDEN);
       lv_obj_clear_flag(device_, LV_OBJ_FLAG_HIDDEN);
@@ -548,6 +593,19 @@ class FilmixCard : public tessera::Card {
         lv_obj_set_pos(action_, 0, ui::px(190));
       }
       ui::set_text(action_, plugin_->text("play"));
+    } else {
+      lv_obj_clear_flag(voice_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(quality_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(device_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(action_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_pos(voice_, 0, ui::px(58));
+      lv_obj_set_pos(quality_, 0, ui::px(100));
+      lv_obj_set_pos(device_, 0, ui::px(142));
+      lv_obj_set_pos(action_, 0, ui::px(190));
+      ui::set_text(voice_, plugin_->text("pause"));
+      ui::set_text(quality_, plugin_->text("resume"));
+      ui::set_text(device_, plugin_->text("stop"));
+      ui::set_text(action_, plugin_->text("search_again"));
     }
   }
 
@@ -562,7 +620,8 @@ class FilmixCard : public tessera::Card {
   std::vector<Translation> translations_;
   size_t translation_index_ = 0, season_index_ = 0, episode_index_ = 0, quality_index_ = 0, device_index_ = 0;
   bool series_mode_ = false, russian_keyboard_ = true;
-  uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0;
+  std::string transport_command_;
+  uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0, transport_asked_ = 0;
 };
 
 void Filmix::setup() {
