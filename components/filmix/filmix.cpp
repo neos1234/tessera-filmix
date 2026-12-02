@@ -13,6 +13,18 @@ namespace ui = tessera::ui;
 
 static const char *const TAG = "filmix";
 
+// Filmix movie pages use /film/, while TV series pages use /serial/.
+// Do not request a season/episode playlist when a movie has no parsed variants.
+static bool is_series_url(const std::string &value) {
+  const auto scheme_end = value.find("://");
+  if (scheme_end == std::string::npos) return false;
+  const auto path_start = value.find('/', scheme_end + 3);
+  if (path_start == std::string::npos) return false;
+  const std::string path = value.substr(path_start);
+  return path.find("/serial/") != std::string::npos ||
+         path.find("/series/") != std::string::npos;
+}
+
 class FilmixTile : public tessera::Tile {
  public:
   explicit FilmixTile(Filmix *plugin) : plugin_(plugin) {}
@@ -255,8 +267,15 @@ class FilmixCard : public tessera::Card {
       if (message["ok"] | false) {
         parse_movie(message["result"].as<JsonObjectConst>());
         if (translations_.empty()) {
-          series_asked_ = ask("series", selected_url_);
-          note_text_ = plugin_->text("loading");
+          if (is_series_url(selected_url_)) {
+            ESP_LOGI(TAG, "No movie variants found; loading series playlist for URL=%s", selected_url_.c_str());
+            series_asked_ = ask("series", selected_url_);
+            note_text_ = plugin_->text("loading");
+          } else {
+            ESP_LOGW(TAG, "No movie variants found for movie URL; skipping series lookup: %s", selected_url_.c_str());
+            page_ = Page::SEARCH;
+            note_text_ = plugin_->text("error");
+          }
         } else {
           page_ = Page::OPTIONS;
           note_text_ = plugin_->text("choose_option");
