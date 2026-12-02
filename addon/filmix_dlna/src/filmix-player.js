@@ -37,7 +37,8 @@ export function decodePlayerjsValue(value) {
   const source = String(value || "");
   if (!source.startsWith("#2")) return source;
   let payload = source.slice(2).replace(/:\s*<:/g, "");
-  for (let index = 4; index >= 0; index -= 1) {
+  // Match the observed Filmix marker-removal order from go-filmix.
+  for (const index of [1, 0, 2, 3, 4]) {
     const marker = encodeUtf8ToBase64(decodeKeys[index]);
     payload = removeGarbageChunk(payload, marker);
     if (payload === null) return "";
