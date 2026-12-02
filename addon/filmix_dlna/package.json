@@ -1,6 +1,6 @@
 {
   "name": "tessera-filmix-dlna",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "private": true,
   "description": "Filmix to DLNA bridge for Tessera and Home Assistant",
   "type": "module",
