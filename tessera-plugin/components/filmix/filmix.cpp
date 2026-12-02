@@ -621,7 +621,7 @@ class FilmixCard : public tessera::Card {
     JsonDocument request;
     request["ask"] = "call_service:filmix_dlna.command";
     request["data"]["command"] = command;
-    request["data"]["device_id"] = devices_[device_index_].id;
+    request["data"]["renderer_id"] = devices_[device_index_].id;
     transport_command_ = command;
     transport_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     note_text_ = transport_asked_ ? plugin_->text("playing") : plugin_->text("error");
@@ -667,7 +667,7 @@ class FilmixCard : public tessera::Card {
     request["data"]["url"] = selected_url_;
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
-    request["data"]["device_id"] = devices_[device_index_].id;
+    request["data"]["renderer_id"] = devices_[device_index_].id;
     if (series_mode_) {
       const auto *season = selected_season();
       const auto *episode = selected_episode();
@@ -679,7 +679,7 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
-    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s page_url_length=%u",
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s renderer_id=%s page_url_length=%u",
              series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
              devices_[device_index_].name.c_str(), devices_[device_index_].id.c_str(),
              static_cast<unsigned>(selected_url_.size()));
