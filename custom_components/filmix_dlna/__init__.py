@@ -1,7 +1,6 @@
 """Home Assistant services for the local Tessera Filmix DLNA add-on."""
 
 import logging
-import asyncio
 
 import aiohttp
 import voluptuous as vol
@@ -72,6 +71,7 @@ class FilmixClient:
     async def command(self, data: dict):
         command = data["command"]
         url = data.get("url", "")
+        _LOGGER.info("Filmix command dispatch: command=%s", command)
         if command in ("movie", "series", "play_movie", "play_episode"):
             _LOGGER.warning(
                 "Filmix command received: command=%s url_length=%d url=%r",
@@ -84,11 +84,10 @@ class FilmixClient:
         if command == "series":
             return await self.request("GET", "/api/filmix/series", params={"url": url})
         if command == "devices":
-            await self.request("POST", "/api/dlna/discover", payload={})
-            # SSDP responses can take a few seconds on Wi-Fi; allow discovery to finish before reading the cache.
-            await asyncio.sleep(5)
-            result = await self.request("GET", "/api/dlna/devices")
-            return {"devices": (result.get("devices") or [])[:8]}
+            result = await self.request("POST", "/api/dlna/discover", payload={})
+            devices = (result.get("devices") or [])[:8]
+            _LOGGER.info("Filmix DLNA discovery completed: renderer_count=%d", len(devices))
+            return {"devices": devices}
         if command == "discover":
             return await self.request("POST", "/api/dlna/discover", payload={})
         if command in ("play_movie", "play_episode"):
@@ -103,6 +102,11 @@ class FilmixClient:
                 resolved = await self.request("POST", "/api/filmix/play-episode", payload=selected)
             else:
                 resolved = await self.request("POST", "/api/filmix/play", payload=selected)
+            _LOGGER.info(
+                "Filmix source resolved: quality=%s translation=%s mime_type=%s",
+                resolved.get("quality", 0), resolved.get("translation", ""),
+                resolved.get("mimeType", "video/mp4"),
+            )
             played = await self.request(
                 "POST",
                 "/api/dlna/play",
@@ -112,6 +116,11 @@ class FilmixClient:
                     "title": resolved.get("title", "Filmix"),
                     "mimeType": resolved.get("mimeType", "video/mp4"),
                 },
+            )
+            _LOGGER.info(
+                "Filmix DLNA play completed: ok=%s state=%s device=%s",
+                bool(played.get("ok")), played.get("state", ""),
+                (played.get("device") or {}).get("name", ""),
             )
             return {
                 "ok": bool(played.get("ok")),
