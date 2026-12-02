@@ -211,7 +211,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.17",
+    version: "0.4.18",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -268,12 +268,35 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; video_translation_count=" + translationNames.length +
       "; translations=" + translationNames.join(" | "));
     const title = getMovieTitle(playerData);
-    const options = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
+    const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
+    const options = resolvedOptions.map((item) => ({
+      translation: item.translation,
+      qualities: item.qualities,
+      streams: item.streams.map((stream) => {
+        const token = randomBytes(32).toString("hex");
+        const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
+        const mimeType = inferMimeType(stream.url);
+        filmixStreams.set(token, {
+          mediaUrl: stream.url,
+          referer: pageUrl,
+          mimeType,
+          expiresAt
+        });
+        return {
+          quality: stream.quality,
+          playbackUrl: publicBaseUrl(req) + "/api/filmix/stream/" + token,
+          mimeType,
+          expiresAt: new Date(expiresAt).toISOString()
+        };
+      })
+    }));
+    const streamCount = options.reduce((total, item) => total + item.streams.length, 0);
     log("Filmix movie options parsed in " + (Date.now() - startedAt) +
       "ms; title=" + (title || "<empty>") +
       "; options_count=" + options.length +
+      "; stream_count=" + streamCount +
       "; options=" + options.map((item) =>
-        item.translation + "[" + item.qualities.join(",") + "]"
+        item.translation + "[" + item.streams.map((stream) => stream.quality).join(",") + "]"
       ).join("; "));
     res.setHeader("Cache-Control", "no-store");
     res.json({ url: pageUrl, title, options });
