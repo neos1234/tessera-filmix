@@ -509,8 +509,20 @@ app.post("/api/dlna/discover", async (_req, res) => {
 });
 
 app.post("/api/dlna/play", async (req, res) => {
-  const { deviceId, mediaUrl, title, mimeType } = req.body || {};
-  if (!deviceId || !mediaUrl) return res.status(400).json({ error: "deviceId and mediaUrl are required" });
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  const { deviceId, mediaUrl, title, mimeType } = body;
+  log("DLNA play request received: content_type=" + (req.get("content-type") || "<none>") +
+    "; body_type=" + typeof req.body +
+    "; body_keys=" + Object.keys(body).join(",") +
+    "; device_id_present=" + Boolean(deviceId) +
+    "; media_url_length=" + String(mediaUrl || "").length);
+  if (!deviceId || !mediaUrl) {
+    return res.status(400).json({
+      error: "deviceId and mediaUrl are required",
+      receivedKeys: Object.keys(body),
+      contentType: req.get("content-type") || ""
+    });
+  }
   let parsed;
   try { parsed = new URL(mediaUrl); } catch {
     return res.status(400).json({ error: "mediaUrl must be an absolute URL" });
