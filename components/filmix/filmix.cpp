@@ -93,10 +93,13 @@ class FilmixCard : public tessera::Card {
     style_surface(quality_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
     style_surface(device_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
     style_surface(action_, lv_color_hex(0xE7354B), lv_color_hex(0xFF6878), ui::px(12));
-    lv_obj_set_height(header_, ui::px(42));\n    lv_obj_set_style_text_letter_space(header_, ui::px(1), 0);
+    lv_obj_set_height(header_, ui::px(42));
+    lv_obj_set_style_text_letter_space(header_, ui::px(1), 0);
     lv_obj_set_height(note_, ui::px(28));
     lv_obj_set_height(query_label_, ui::px(34));
-    lv_obj_set_height(keyboard_, std::max(ui::px(80), height_ - ui::px(94)));\n    lv_obj_set_style_text_align(keyboard_, LV_TEXT_ALIGN_CENTER, 0);\n    lv_obj_set_style_text_letter_space(keyboard_, ui::px(1), 0);
+    lv_obj_set_height(keyboard_, std::max(ui::px(80), height_ - ui::px(94)));
+    lv_obj_set_style_text_align(keyboard_, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_letter_space(keyboard_, ui::px(1), 0);
     lv_obj_set_height(voice_, ui::px(36));
     lv_obj_set_height(season_, ui::px(36));
     lv_obj_set_height(episode_, ui::px(36));
