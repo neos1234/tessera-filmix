@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.13 - 2026-12-02
+- Add detailed playback tap, request, response-routing and pending-request diagnostics.
+
 ## 0.1.12 - 2026-12-02
 - Reuse in-flight DLNA discovery requests instead of overwriting their reply IDs.
 - Log DLNA discovery request IDs and renderer counts.
