@@ -125,6 +125,7 @@ class FilmixCard : public tessera::Card {
 
   void on_tap() override {
     const tessera::Point point = tessera::tap_point();
+    ESP_LOGD(TAG, "Card tap: page=%u x=%d y=%d", static_cast<unsigned>(page_), point.x, point.y);
     if (point.x < 0 || point.y < 0) return;
 
     if (page_ == Page::SEARCH) {
@@ -208,6 +209,12 @@ class FilmixCard : public tessera::Card {
 
   void answer(JsonObjectConst message) {
     const uint32_t reply = message["re"] | 0u;
+    ESP_LOGD(TAG, "HA response received: request_id=%u ok=%s keys=%u pending(search=%u movie=%u series=%u devices=%u play=%u transport=%u)",
+             static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false",
+             static_cast<unsigned>(message.size()), static_cast<unsigned>(search_asked_),
+             static_cast<unsigned>(movie_asked_), static_cast<unsigned>(series_asked_),
+             static_cast<unsigned>(devices_asked_), static_cast<unsigned>(play_asked_),
+             static_cast<unsigned>(transport_asked_));
     if (devices_asked_ && reply == devices_asked_) {
       devices_asked_ = 0;
       devices_.clear();
@@ -268,9 +275,14 @@ class FilmixCard : public tessera::Card {
     }
 
     if (reply == movie_asked_) {
+      ESP_LOGI(TAG, "Movie options response matched: request_id=%u ok=%s",
+               static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
       movie_asked_ = 0;
       if (message["ok"] | false) {
         parse_movie(message["result"].as<JsonObjectConst>());
+        ESP_LOGI(TAG, "Movie options parsed on device: translations=%u selected_url_length=%u",
+                 static_cast<unsigned>(translations_.size()),
+                 static_cast<unsigned>(selected_url_.size()));
         if (translations_.empty() && selected_content_type_ == ContentType::UNKNOWN) {
           // Only unknown URL formats use the legacy fallback to series lookup.
           series_asked_ = ask("series", selected_url_);
@@ -408,7 +420,10 @@ class FilmixCard : public tessera::Card {
     if (!url.empty()) request["data"]["url"] = url;
     ESP_LOGI(TAG, "Sending command=%s URL length=%u value=%s", command,
              static_cast<unsigned>(url.size()), url.c_str());
-    return tessera::send(plugin_, request.as<JsonObjectConst>());
+    const uint32_t request_id = tessera::send(plugin_, request.as<JsonObjectConst>());
+    ESP_LOGI(TAG, "HA command queued: command=%s request_id=%u", command,
+             static_cast<unsigned>(request_id));
+    return request_id;
   }
 
   void ask_devices() {
@@ -598,6 +613,11 @@ class FilmixCard : public tessera::Card {
   }
 
   void play() {
+    ESP_LOGI(TAG, "Play handler entered: page=%u translations=%u translation_index=%u quality_index=%u devices=%u device_index=%u series=%s",
+             static_cast<unsigned>(page_), static_cast<unsigned>(translations_.size()),
+             static_cast<unsigned>(translation_index_), static_cast<unsigned>(quality_index_),
+             static_cast<unsigned>(devices_.size()), static_cast<unsigned>(device_index_),
+             series_mode_ ? "true" : "false");
     const auto *qualities = selected_qualities();
     if (translations_.empty() || !qualities || qualities->empty()) {
       ESP_LOGW(TAG, "Play aborted: translations=%u qualities=%u",
@@ -641,9 +661,9 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
-    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s url_length=%u",
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s url_length=%u",
              series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
-             devices_[device_index_].name.c_str(),
+             devices_[device_index_].name.c_str(), devices_[device_index_].id.c_str(),
              static_cast<unsigned>(selected_url_.size()));
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     ESP_LOGI(TAG, "Playback request send result: request_id=%u",
