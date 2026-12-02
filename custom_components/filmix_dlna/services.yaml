@@ -51,6 +51,16 @@ command:
       description: Requested audio translation.
       selector:
         text:
+    playback_url:
+      name: Resolved playback URL
+      description: Short-lived Filmix proxy URL returned by movie options.
+      selector:
+        text:
+    playback_mime_type:
+      name: Playback MIME type
+      description: MIME type for the resolved playback URL.
+      selector:
+        text:
     device_id:
       name: DLNA device
       description: ID of the target DLNA renderer.
