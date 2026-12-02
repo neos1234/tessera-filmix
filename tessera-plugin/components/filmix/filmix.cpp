@@ -254,9 +254,13 @@ class FilmixCard : public tessera::Card {
       movie_asked_ = 0;
       if (message["ok"] | false) {
         parse_movie(message["result"].as<JsonObjectConst>());
-        if (translations_.empty()) {
+        if (translations_.empty() && selected_content_type_ == ContentType::UNKNOWN) {
+          // Only unknown URL formats use the legacy fallback to series lookup.
           series_asked_ = ask("series", selected_url_);
           note_text_ = plugin_->text("loading");
+        } else if (translations_.empty()) {
+          page_ = Page::SEARCH;
+          note_text_ = plugin_->text("error");
         } else {
           page_ = Page::OPTIONS;
           note_text_ = plugin_->text("choose_option");
@@ -320,6 +324,16 @@ class FilmixCard : public tessera::Card {
  private:
   static constexpr int MAX_RESULTS = 6;
   enum class Page : uint8_t { SEARCH, RESULTS, OPTIONS, PLAYBACK };
+
+  enum class ContentType : uint8_t { UNKNOWN, MOVIE, SERIES };
+
+  static ContentType content_type_from_url(const std::string &url) {
+    if (url.find("/film/") != std::string::npos || url.find("/mult/") != std::string::npos)
+      return ContentType::MOVIE;
+    if (url.find("/seria/") != std::string::npos || url.find("/multser/") != std::string::npos)
+      return ContentType::SERIES;
+    return ContentType::UNKNOWN;
+  }
 
   struct Result {
     std::string title;
@@ -447,10 +461,15 @@ class FilmixCard : public tessera::Card {
     if (index < 0 || index >= static_cast<int>(results_.size())) return;
     selected_url_ = results_[index].url;
     selected_title_ = results_[index].title;
+    selected_content_type_ = content_type_from_url(selected_url_);
     ESP_LOGI(TAG, "Selected Filmix URL length=%u value=%s",
              static_cast<unsigned>(selected_url_.size()), selected_url_.c_str());
     translations_.clear();
-    movie_asked_ = ask("movie", selected_url_);
+    if (selected_content_type_ == ContentType::SERIES) {
+      series_asked_ = ask("series", selected_url_);
+    } else {
+      movie_asked_ = ask("movie", selected_url_);
+    }
     note_text_ = plugin_->text("loading");
     page_ = Page::OPTIONS;
     render();
@@ -666,6 +685,7 @@ class FilmixCard : public tessera::Card {
   int width_ = 0, height_ = 0, result_step_ = 38, keyboard_row_height_ = 0;
   Page page_ = Page::SEARCH;
   std::string query_, note_text_, selected_url_, selected_title_;
+  ContentType selected_content_type_ = ContentType::UNKNOWN;
   std::vector<Result> results_;
   std::vector<Device> devices_;
   std::vector<Translation> translations_;
