@@ -27,6 +27,9 @@ COMMAND_SCHEMA = vol.Schema(
         ),
         vol.Optional("query"): str,
         vol.Optional("url"): str,
+        vol.Optional("playback_url"): str,
+        vol.Optional("playback_mime_type"): str,
+        vol.Optional("title"): str,
         vol.Optional("quality"): vol.Coerce(str),
         vol.Optional("translation"): str,
         vol.Optional("device_id"): str,
@@ -118,6 +121,18 @@ class FilmixClient:
                 selected["season"] = data.get("season", 1)
                 selected["episode"] = data.get("episode", 1)
                 resolved = await self.request("POST", "/api/filmix/play-episode", payload=selected)
+            elif data.get("playback_url"):
+                resolved = {
+                    "playbackUrl": data["playback_url"],
+                    "mimeType": data.get("playback_mime_type", "video/mp4"),
+                    "title": data.get("title", "Filmix"),
+                    "quality": data.get("quality", 0),
+                    "translation": data.get("translation", ""),
+                }
+                _LOGGER.info(
+                    "Filmix cached stream selected: quality=%s translation=%s mime_type=%s",
+                    resolved["quality"], resolved["translation"], resolved["mimeType"],
+                )
             else:
                 resolved = await self.request("POST", "/api/filmix/play", payload=selected)
             _LOGGER.info(
