@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.9 - 2026-12-02
+- Prevent movie pages from being treated as TV series when no movie variants are found.
+
 ## 0.1.8 - 2026-12-02
 - Add the ESPHome component schema required to load Filmix from the plugin repository.
 
