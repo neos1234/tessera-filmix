@@ -155,7 +155,9 @@ function publicRenderer(device) {
 }
 
 async function callAvTransport(device, action, values = {}) {
+  const startedAt = Date.now();
   if (!device?.avTransport) throw new Error("DLNA renderer has no AVTransport control URL");
+  log("DLNA SOAP request started: device=" + (device.name || device.id) + "; action=" + action);
   const { serviceType, controlURL } = device.avTransport;
   const args = Object.entries(values)
     .map(([key, value]) => "<" + key + ">" + xmlEscape(value) + "</" + key + ">")
@@ -174,6 +176,8 @@ async function callAvTransport(device, action, values = {}) {
     signal: AbortSignal.timeout(12000)
   });
   const responseText = await response.text();
+  log("DLNA SOAP response: device=" + (device.name || device.id) + "; action=" + action +
+    "; http_status=" + response.status + "; elapsed_ms=" + (Date.now() - startedAt));
   if (!response.ok) {
     const code = xmlValue(responseText, "errorCode");
     const description = xmlValue(responseText, "errorDescription");
@@ -316,7 +320,7 @@ app.post("/api/filmix/play-episode", async (req, res) => {
       expiresAt
     });
     const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
-    log("Filmix playback proxy prepared: host=" + new URL(playbackUrl).host +
+    log("Filmix play step 4/4: proxy URL prepared; host=" + new URL(playbackUrl).host +
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.translation +
       "; mime_type=" + inferMimeType(selected.variant.url) +
@@ -340,14 +344,28 @@ app.post("/api/filmix/play-episode", async (req, res) => {
 });
 
 app.post("/api/filmix/play", async (req, res) => {
+  const startedAt = Date.now();
   const pageUrl = String(req.body?.url || "");
   const quality = String(req.body?.quality || "max");
   const translation = String(req.body?.translation || "");
+  log("Filmix play API request: url_length=" + pageUrl.length + "; quality=" + quality +
+    "; translation=" + (translation || "<default>"));
   try {
+    log("Filmix play step 1/4: requesting player-data");
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    log("Filmix play step 2/4: player-data received; elapsed_ms=" + (Date.now() - startedAt));
     const candidates = await getMovieCandidates(playerData, (url) => filmixAuth.fetchManifest(url));
+    log("Filmix play step 3/4: candidates resolved; candidate_count=" + candidates.length +
+      "; translations=" + candidates.map((item) => item.translationName).join(" | "));
     const selected = chooseMovieVariant(candidates, { quality, translation });
-    if (!selected?.variant?.url) return res.status(404).json({ error: "No playable source found for requested translation and quality" });
+    if (!selected?.variant?.url) {
+      log("Filmix play failed: no matching variant; requested_quality=" + quality +
+        "; requested_translation=" + (translation || "<default>") +
+        "; elapsed_ms=" + (Date.now() - startedAt));
+      return res.status(404).json({ error: "No playable source found for requested translation and quality" });
+    }
+    log("Filmix variant selected: translation=" + selected.candidate.translationName +
+      "; quality=" + selected.variant.quality + "; mime_type=" + inferMimeType(selected.variant.url));
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
     filmixStreams.set(token, {
@@ -361,7 +379,7 @@ app.post("/api/filmix/play", async (req, res) => {
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.candidate.translationName +
       "; mime_type=" + inferMimeType(selected.variant.url) +
-      "; range_proxy=true");
+      "; range_proxy=true; elapsed_ms=" + (Date.now() - startedAt));
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
@@ -373,13 +391,16 @@ app.post("/api/filmix/play", async (req, res) => {
       expiresAt: new Date(expiresAt).toISOString()
     });
   } catch (error) {
-    log("Filmix source resolution failed:", error.message);
+    log("Filmix source resolution failed after " + (Date.now() - startedAt) + "ms:", error.stack || error.message);
     res.status(502).json({ error: error.message });
   }
 });
 
 async function handleFilmixStream(req, res) {
+  const streamStartedAt = Date.now();
   const entry = filmixStreams.get(String(req.params.token || ""));
+  log("Filmix stream request: method=" + req.method + "; range=" + (req.headers.range || "<none>") +
+    "; token_known=" + Boolean(entry));
   if (!entry || entry.expiresAt <= Date.now()) {
     filmixStreams.delete(String(req.params.token || ""));
     return res.status(404).json({ error: "Playback link expired; request a new one" });
@@ -405,6 +426,11 @@ async function handleFilmixStream(req, res) {
       redirect: "follow",
       signal: controller.signal
     });
+    log("Filmix stream upstream response: method=" + req.method + "; status=" + upstream.status +
+      "; content_type=" + (upstream.headers.get("content-type") || entry.mimeType) +
+      "; content_length=" + (upstream.headers.get("content-length") || "<unknown>") +
+      "; content_range=" + (upstream.headers.get("content-range") || "<none>") +
+      "; elapsed_ms=" + (Date.now() - streamStartedAt));
     res.status(upstream.status);
     for (const name of ["content-type", "content-length", "content-range", "accept-ranges", "cache-control", "etag", "last-modified"]) {
       const value = upstream.headers.get(name);
@@ -417,7 +443,7 @@ async function handleFilmixStream(req, res) {
   } catch (error) {
     if (!res.headersSent) res.status(502).json({ error: "Upstream media request failed" });
     else res.end();
-    log("Filmix stream proxy failed:", error.message);
+    log("Filmix stream proxy failed after " + (Date.now() - streamStartedAt) + "ms:", error.stack || error.message);
   }
 }
 
