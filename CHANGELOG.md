@@ -1,6 +1,7 @@
 # Changelog
 
-## Add-on 0.4.25 / HA integration 0.1.3 - 2026-12-02
+## 0.4.25 - 2026-12-02
+- Home Assistant integration version: 0.1.3.
 - Send the original Filmix CDN source URL directly to the selected DLNA renderer for movies and episodes instead of routing playback through the add-on proxy.
 
 
