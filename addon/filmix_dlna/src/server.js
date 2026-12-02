@@ -223,7 +223,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.18",
+    version: "0.4.19",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -290,6 +290,13 @@ app.get("/api/filmix/movie", async (req, res) => {
         const token = randomBytes(32).toString("hex");
         const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
         const mimeType = inferMimeType(stream.url);
+        const playbackUrl = baseUrl + "/api/filmix/stream/" + token;
+        log("Filmix source stream extracted: translation=" + item.translation +
+          "; quality=" + stream.quality +
+          "; mime_type=" + mimeType +
+          "; source_url=" + stream.url);
+        log("Filmix playback proxy URL prepared: quality=" + stream.quality +
+          "; playback_url=" + playbackUrl);
         filmixStreams.set(token, {
           mediaUrl: stream.url,
           referer: pageUrl,
@@ -298,7 +305,7 @@ app.get("/api/filmix/movie", async (req, res) => {
         });
         return {
           quality: stream.quality,
-          playbackUrl: baseUrl + "/api/filmix/stream/" + token,
+          playbackUrl,
           mimeType,
           expiresAt: new Date(expiresAt).toISOString()
         };
@@ -357,6 +364,8 @@ app.post("/api/filmix/play-episode", async (req, res) => {
       expiresAt
     });
     const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
+    log("Filmix episode source URL selected: " + selected.variant.url);
+    log("Filmix episode playback URL prepared: " + playbackUrl);
     log("Filmix play step 4/4: proxy URL prepared; host=" + new URL(playbackUrl).host +
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.translation +
@@ -403,6 +412,7 @@ app.post("/api/filmix/play", async (req, res) => {
     }
     log("Filmix variant selected: translation=" + selected.candidate.translationName +
       "; quality=" + selected.variant.quality + "; mime_type=" + inferMimeType(selected.variant.url));
+    log("Filmix source video URL: " + selected.variant.url);
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
     filmixStreams.set(token, {
@@ -412,6 +422,7 @@ app.post("/api/filmix/play", async (req, res) => {
       expiresAt
     });
     const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
+    log("Filmix playback URL for downstream player: " + playbackUrl);
     log("Filmix playback proxy prepared: host=" + new URL(playbackUrl).host +
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.candidate.translationName +
@@ -522,6 +533,10 @@ app.post("/api/dlna/play", async (req, res) => {
   const device = renderers.get(String(deviceId));
   if (!device) return res.status(404).json({ error: "DLNA renderer not found; run discovery again" });
   try {
+    log("DLNA media URL sent to renderer: device=" + (device.name || device.id) +
+      "; title=" + (title || "Filmix video") +
+      "; mime_type=" + (mimeType || "video/mp4") +
+      "; media_url=" + parsed.toString());
     if (!device.avTransport) {
       const details = await fetchDeviceDescription(device.location);
       Object.assign(device, details, { name: details.friendlyName || device.name });
