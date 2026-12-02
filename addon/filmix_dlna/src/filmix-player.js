@@ -152,7 +152,11 @@ export async function listMovieOptions(playerData, fetchManifest) {
   const candidates = await getMovieCandidates(playerData, fetchManifest);
   return candidates.map((candidate) => ({
     translation: candidate.translationName,
-    qualities: candidate.variants.map((variant) => variant.quality)
+    qualities: candidate.variants.map((variant) => variant.quality),
+    streams: candidate.variants.map((variant) => ({
+      quality: variant.quality,
+      url: variant.url
+    }))
   }));
 }
 
