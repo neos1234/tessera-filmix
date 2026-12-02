@@ -602,7 +602,12 @@ class FilmixCard : public tessera::Card {
       ESP_LOGI(TAG, "No cached DLNA devices; starting discovery before playback");
       play_when_devices_ready_ = true;
       ask_devices();
-      note_text_ = devices_asked_ ? plugin_->text("discovering") : plugin_->text("error");
+      if (devices_asked_) {
+        note_text_ = plugin_->text("discovering");
+      } else {
+        play_when_devices_ready_ = false;
+        note_text_ = plugin_->text("error");
+      }
       render();
       return;
     }
