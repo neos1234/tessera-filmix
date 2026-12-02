@@ -223,7 +223,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.19",
+    version: "0.4.20",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -389,7 +389,7 @@ app.post("/api/filmix/play-episode", async (req, res) => {
   }
 });
 
-app.post("/api/filmix/play", async (req, res) => {
+async function resolveMovieHandler(req, res) {
   const startedAt = Date.now();
   const pageUrl = String(req.body?.url || "");
   const quality = String(req.body?.quality || "max");
@@ -412,7 +412,7 @@ app.post("/api/filmix/play", async (req, res) => {
     }
     log("Filmix variant selected: translation=" + selected.candidate.translationName +
       "; quality=" + selected.variant.quality + "; mime_type=" + inferMimeType(selected.variant.url));
-    log("Filmix source video URL: " + selected.variant.url);
+    log("Filmix source video URL resolved by add-on: " + selected.variant.url);
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
     filmixStreams.set(token, {
@@ -442,7 +442,11 @@ app.post("/api/filmix/play", async (req, res) => {
     log("Filmix source resolution failed after " + (Date.now() - startedAt) + "ms:", error.stack || error.message);
     res.status(502).json({ error: error.message });
   }
-});
+}
+
+app.post("/api/filmix/resolve", resolveMovieHandler);
+// Backward-compatible route for existing clients.
+app.post("/api/filmix/play", resolveMovieHandler);
 
 async function handleFilmixStream(req, res) {
   const streamStartedAt = Date.now();
