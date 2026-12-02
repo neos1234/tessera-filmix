@@ -31,6 +31,7 @@ class FilmixTile : public tessera::Tile {
   }
 
   void on_tap() override {
+    ESP_LOGI(TAG, "Tile tap received: tile=%d plugin_id=%s", tile_, plugin_->plugin_id().c_str());
     tessera::open_card(plugin_->plugin_id(), "browse", "", tile_);
   }
 
@@ -55,6 +56,7 @@ class FilmixCard : public tessera::Card {
   }
 
   void open(const tessera::CardContext &context) override {
+    ESP_LOGI(TAG, "Card opened: width=%d height=%d", context.width, context.height);
     parent_ = context.parent;
     width_ = context.width;
     height_ = context.height;
@@ -125,7 +127,8 @@ class FilmixCard : public tessera::Card {
 
   void on_tap() override {
     const tessera::Point point = tessera::tap_point();
-    ESP_LOGD(TAG, "Card tap: page=%u x=%d y=%d", static_cast<unsigned>(page_), point.x, point.y);
+    ESP_LOGI(TAG, "Card tap received: page=%u x=%d y=%d width=%d height=%d",
+             static_cast<unsigned>(page_), point.x, point.y, width_, height_);
     if (point.x < 0 || point.y < 0) return;
 
     if (page_ == Page::SEARCH) {
@@ -793,6 +796,7 @@ class FilmixCard : public tessera::Card {
 };
 
 void Filmix::setup() {
+  ESP_LOGI(TAG, "Filmix plugin setup: plugin_id=%s", plugin_id().c_str());
   add_tile("browse", [this]() { return new FilmixTile(this); });
   add_card("browse", [this]() { return new FilmixCard(this); }, true);
 }
