@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.9 - 2026-12-02
+- Detect movies, series, animated movies and animated series from Filmix URL paths before requesting playback options.
+- Avoid trying series lookup for known movie URLs and movie lookup for known series URLs.
+
 ## 0.1.8 - 2026-12-02
 - Add the ESPHome component schema required to load Filmix from the plugin repository.
 
