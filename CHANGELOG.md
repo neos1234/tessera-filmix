@@ -1,14 +1,5 @@
 # Changelog
 
-## 0.4.25 - 2026-12-02
-- Home Assistant integration version: 0.1.3.
-- Send the original Filmix CDN source URL directly to the selected DLNA renderer for movies and episodes instead of routing playback through the add-on proxy.
-
-
-## 0.4.24 - 2026-12-02
-- Fix movie-options logging to use the normalized qualities array instead of the removed streams field, preventing movie-card lookup failures.
-
-
 ## 0.1.18 - 2026-12-02
 - Stop sending long proxy URLs through the Tessera response channel; resolve the selected movie stream in the add-on when Play is pressed.
 
@@ -39,6 +30,7 @@
 - Log Filmix playback button presses, request submission IDs and Home Assistant playback responses.
 - Distinguish an unsent playback command from a playback failure returned by Home Assistant.
 
+
 ## 0.1.9 - 2026-12-02
 - Detect movies, series, animated movies and animated series from Filmix URL paths before requesting playback options.
 - Avoid trying series lookup for known movie URLs and movie lookup for known series URLs.
@@ -47,25 +39,31 @@
 - Add the ESPHome component schema required to load Filmix from the plugin repository.
 
 ## 0.1.7
-- Lower the required plugin API to 0.24 so the stable Tessera app can build the plugin.
+- Lower the required plugin API to 0.24; Filmix uses no API features introduced after 0.24, allowing the stable Tessera app to build it.
+
 
 ## 0.1.6 - 2026-12-01
-- Target Tessera firmware 0.69.0 (plugin API 0.29).
+- Target Tessera firmware 0.69.0 (plugin API 0.29); remove the redundant ESPHome minimum that blocked older screen profiles.
+
 
 ## 0.1.5 - 2026-12-01
-- Allow rediscovering DLNA renderers and clear the previous search when starting a new one.
+- Allow rediscovering DLNA renderers from the device selector when none are found.
+- Clear the previous search when returning from playback to start a new search.
+
 
 ## 0.1.4 - 2026-12-01
 - Improve keyboard spacing for compact screens.
 
 ## 0.1.3 - 2026-12-01
-- Add pause, resume and stop playback controls.
+- Pause, resume and stop playback from the Tessera screen.
 
 ## 0.1.2 - 2026-12-01
-- Add Russian and English search keyboards and movie/series episode selection.
+- Search with the Russian or English on-screen keyboard.
+- The card supports movie and series episode selection.
 
 ## 0.1.1 - 2026-12-01
-- Add season/episode, voice, quality and DLNA renderer selection.
+- Select a season and episode of a series, as well as a movie.
+- Cycle through voice translations, quality and discovered DLNA renderers before playback.
 
 ## 0.1.0 - 2026-12-01
-- First beta: search Filmix and start DLNA playback through Home Assistant.
+- First beta: search Filmix, select a movie translation and quality, choose a DLNA renderer and start playback through Home Assistant.
