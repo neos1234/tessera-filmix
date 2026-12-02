@@ -218,11 +218,25 @@ class FilmixCard : public tessera::Card {
           device.name = item["name"] | "DLNA renderer";
           if (!device.id.empty()) devices_.push_back(device);
         }
-        if (devices_.empty()) note_text_ = plugin_->text("no_devices");
       } else {
-        note_text_ = plugin_->text("no_devices");
+        devices_.clear();
       }
-      render();
+      if (play_when_devices_ready_) {
+        play_when_devices_ready_ = false;
+        if (!devices_.empty()) {
+          device_index_ = std::min(device_index_, devices_.size() - 1);
+          ESP_LOGI(TAG, "DLNA discovery completed; continuing pending playback with %u device(s)",
+                   static_cast<unsigned>(devices_.size()));
+          play();
+        } else {
+          ESP_LOGW(TAG, "Pending playback cancelled: DLNA discovery returned no devices");
+          note_text_ = plugin_->text("no_devices");
+          render();
+        }
+      } else {
+        if (devices_.empty()) note_text_ = plugin_->text("no_devices");
+        render();
+      }
       return;
     }
 
@@ -576,17 +590,23 @@ class FilmixCard : public tessera::Card {
 
   void play() {
     const auto *qualities = selected_qualities();
-    if (translations_.empty() || !qualities || qualities->empty() ||
-        devices_.empty() || device_index_ >= devices_.size()) {
-      ESP_LOGW(TAG, "Play aborted: translations=%u qualities=%u devices=%u device_index=%u",
+    if (translations_.empty() || !qualities || qualities->empty()) {
+      ESP_LOGW(TAG, "Play aborted: translations=%u qualities=%u",
                static_cast<unsigned>(translations_.size()),
-               static_cast<unsigned>(qualities ? qualities->size() : 0),
-               static_cast<unsigned>(devices_.size()),
-               static_cast<unsigned>(device_index_));
-      note_text_ = devices_.empty() ? plugin_->text("no_devices") : plugin_->text("error");
+               static_cast<unsigned>(qualities ? qualities->size() : 0));
+      note_text_ = plugin_->text("error");
       render();
       return;
     }
+    if (devices_.empty()) {
+      ESP_LOGI(TAG, "No cached DLNA devices; starting discovery before playback");
+      play_when_devices_ready_ = true;
+      ask_devices();
+      note_text_ = devices_asked_ ? plugin_->text("discovering") : plugin_->text("error");
+      render();
+      return;
+    }
+    if (device_index_ >= devices_.size()) device_index_ = 0;
     const auto &translation = translations_[translation_index_];
     const int quality = (*qualities)[std::min(quality_index_, qualities->size() - 1)];
     JsonDocument request;
@@ -710,7 +730,7 @@ class FilmixCard : public tessera::Card {
   std::vector<Device> devices_;
   std::vector<Translation> translations_;
   size_t translation_index_ = 0, season_index_ = 0, episode_index_ = 0, quality_index_ = 0, device_index_ = 0;
-  bool series_mode_ = false, russian_keyboard_ = true;
+  bool series_mode_ = false, russian_keyboard_ = true, play_when_devices_ready_ = false;
   std::string transport_command_;
   uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0, transport_asked_ = 0;
 };
