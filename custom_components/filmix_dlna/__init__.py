@@ -1,6 +1,7 @@
 """Home Assistant services for the local Tessera Filmix DLNA add-on."""
 
 import logging
+import time
 
 import aiohttp
 import voluptuous as vol
@@ -43,6 +44,9 @@ class FilmixClient:
         self.headers = {"X-API-Key": api_key}
 
     async def request(self, method: str, path: str, *, params=None, payload=None):
+        started = time.monotonic()
+        _LOGGER.debug("Filmix HTTP request start: method=%s path=%s params=%s payload_keys=%s",
+                      method, path, sorted((params or {}).keys()), sorted((payload or {}).keys()))
         try:
             async with self.session.request(
                 method,
@@ -56,12 +60,18 @@ class FilmixClient:
                     body = await response.json(content_type=None)
                 except (ValueError, aiohttp.ContentTypeError):
                     body = {"error": await response.text()}
+                _LOGGER.debug("Filmix HTTP response: method=%s path=%s status=%s elapsed_ms=%d",
+                              method, path, response.status, int((time.monotonic() - started) * 1000))
                 if response.status >= 400:
+                    _LOGGER.error("Filmix HTTP error: method=%s path=%s status=%s body=%s",
+                                  method, path, response.status, body)
                     raise HomeAssistantError(
                         str(body.get("error", f"Filmix add-on returned HTTP {response.status}"))
                     )
                 return body
         except (aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.exception("Filmix HTTP transport failure: method=%s path=%s elapsed_ms=%d",
+                              method, path, int((time.monotonic() - started) * 1000))
             raise HomeAssistantError(f"Cannot reach Filmix add-on: {err}") from err
 
     async def search(self, query: str):
@@ -71,7 +81,12 @@ class FilmixClient:
     async def command(self, data: dict):
         command = data["command"]
         url = data.get("url", "")
-        _LOGGER.info("Filmix command dispatch: command=%s", command)
+        _LOGGER.info(
+            "Filmix command dispatch: command=%s url_length=%d quality=%s translation=%s device_id=%s season=%s episode=%s",
+            command, len(url), data.get("quality", "<default>"),
+            data.get("translation", "<default>"), data.get("device_id", "<none>"),
+            data.get("season", "<none>"), data.get("episode", "<none>"),
+        )
         if command in ("movie", "series", "play_movie", "play_episode"):
             _LOGGER.warning(
                 "Filmix command received: command=%s url_length=%d url=%r",
@@ -91,11 +106,14 @@ class FilmixClient:
         if command == "discover":
             return await self.request("POST", "/api/dlna/discover", payload={})
         if command in ("play_movie", "play_episode"):
+            _LOGGER.info("Filmix playback pipeline started: command=%s", command)
             selected = {
                 "url": url,
                 "quality": data.get("quality", "max"),
                 "translation": data.get("translation", ""),
             }
+            _LOGGER.info("Filmix playback step 1/3: resolving source; quality=%s translation=%s",
+                         selected["quality"], selected["translation"] or "<default>")
             if command == "play_episode":
                 selected["season"] = data.get("season", 1)
                 selected["episode"] = data.get("episode", 1)
@@ -103,10 +121,12 @@ class FilmixClient:
             else:
                 resolved = await self.request("POST", "/api/filmix/play", payload=selected)
             _LOGGER.info(
-                "Filmix source resolved: quality=%s translation=%s mime_type=%s",
+                "Filmix playback step 2/3: source resolved; quality=%s translation=%s mime_type=%s",
                 resolved.get("quality", 0), resolved.get("translation", ""),
                 resolved.get("mimeType", "video/mp4"),
             )
+            _LOGGER.info("Filmix playback step 3/3: sending proxy URL to DLNA renderer; device_id=%s",
+                         data.get("device_id", "<none>"))
             played = await self.request(
                 "POST",
                 "/api/dlna/play",
@@ -118,7 +138,7 @@ class FilmixClient:
                 },
             )
             _LOGGER.info(
-                "Filmix DLNA play completed: ok=%s state=%s device=%s",
+                "Filmix playback pipeline completed: ok=%s state=%s device=%s",
                 bool(played.get("ok")), played.get("state", ""),
                 (played.get("device") or {}).get("name", ""),
             )
