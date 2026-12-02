@@ -61,7 +61,7 @@ class FilmixCard : public tessera::Card {
     width_ = context.width;
     height_ = context.height;
     // Filmix dark media-player skin. Keep all geometry relative to the panel size.
-    lv_obj_set_style_bg_color(parent_, ui::color(theme::INK), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(parent_, lv_color_hex(0x090F1B), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(parent_, 255, LV_PART_MAIN);
     result_step_ = ui::px(42);
     header_ = make_label(Font::TITLE, 0, 0);
@@ -80,23 +80,23 @@ class FilmixCard : public tessera::Card {
     action_ = make_label(Font::TITLE, 0, ui::px(190));
     for (int i = 0; i < MAX_RESULTS; ++i) {
       result_rows_[i] = make_label(Font::BODY_LARGE, 0, ui::px(58 + i * 42));
-      style_surface(result_rows_[i], ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
+      style_surface(result_rows_[i], lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(12));
       lv_obj_set_height(result_rows_[i], ui::px(36));
     }
-    style_surface(header_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
-    style_surface(note_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(7));
-    style_surface(query_label_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
-    style_surface(keyboard_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(10));
-    style_surface(voice_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
-    style_surface(season_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
-    style_surface(episode_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
-    style_surface(quality_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
-    style_surface(device_, ui::color(theme::MUTED), ui::color(theme::INK), ui::px(8));
-    style_surface(action_, ui::color(theme::INK), ui::color(theme::MUTED), ui::px(10));
-    lv_obj_set_height(header_, ui::px(38));
+    style_surface(header_, lv_color_hex(0x1B2940), lv_color_hex(0xE7354B), ui::px(11));
+    style_surface(note_, lv_color_hex(0x111C2E), lv_color_hex(0x263650), ui::px(8));
+    style_surface(query_label_, lv_color_hex(0x17243A), lv_color_hex(0xE7354B), ui::px(10));
+    style_surface(keyboard_, lv_color_hex(0x111C2E), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(voice_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(season_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(episode_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(quality_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(device_, lv_color_hex(0x17243A), lv_color_hex(0x34445F), ui::px(10));
+    style_surface(action_, lv_color_hex(0xE7354B), lv_color_hex(0xFF6878), ui::px(12));
+    lv_obj_set_height(header_, ui::px(42));\n    lv_obj_set_style_text_letter_space(header_, ui::px(1), 0);
     lv_obj_set_height(note_, ui::px(28));
     lv_obj_set_height(query_label_, ui::px(34));
-    lv_obj_set_height(keyboard_, std::max(ui::px(80), height_ - ui::px(94)));
+    lv_obj_set_height(keyboard_, std::max(ui::px(80), height_ - ui::px(94)));\n    lv_obj_set_style_text_align(keyboard_, LV_TEXT_ALIGN_CENTER, 0);\n    lv_obj_set_style_text_letter_space(keyboard_, ui::px(1), 0);
     lv_obj_set_height(voice_, ui::px(36));
     lv_obj_set_height(season_, ui::px(36));
     lv_obj_set_height(episode_, ui::px(36));
@@ -112,17 +112,17 @@ class FilmixCard : public tessera::Card {
   }
 
   void on_theme() override {
-    ui::set_color(header_, theme::INK);
-    ui::set_color(note_, theme::MUTED);
-    ui::set_color(query_label_, theme::INK);
-    ui::set_color(keyboard_, theme::MUTED);
-    ui::set_color(voice_, theme::INK);
-    ui::set_color(season_, theme::INK);
-    ui::set_color(episode_, theme::INK);
-    ui::set_color(quality_, theme::INK);
-    ui::set_color(device_, theme::INK);
-    ui::set_color(action_, theme::MUTED);
-    for (auto *row : result_rows_) ui::set_color(row, theme::INK);
+    ui::set_color(header_, lv_color_hex(0xF7F8FC));
+    ui::set_color(note_, lv_color_hex(0xAAB6C9));
+    ui::set_color(query_label_, lv_color_hex(0xF7F8FC));
+    ui::set_color(keyboard_, lv_color_hex(0xD5DDED));
+    ui::set_color(voice_, lv_color_hex(0xF7F8FC));
+    ui::set_color(season_, lv_color_hex(0xF7F8FC));
+    ui::set_color(episode_, lv_color_hex(0xF7F8FC));
+    ui::set_color(quality_, lv_color_hex(0xF7F8FC));
+    ui::set_color(device_, lv_color_hex(0xF7F8FC));
+    ui::set_color(action_, lv_color_hex(0xFFFFFF));
+    for (auto *row : result_rows_) ui::set_color(row, lv_color_hex(0xF7F8FC));
   }
 
   void on_tap() override {
