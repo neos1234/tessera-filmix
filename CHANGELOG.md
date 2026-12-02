@@ -1,5 +1,9 @@
 # Changelog
 
+## Add-on 0.4.24 - 2026-12-02
+- Fix movie-options logging to use the normalized qualities array instead of the removed streams field, preventing movie-card lookup failures.
+
+
 ## 0.1.18 - 2026-12-02
 - Stop sending long proxy URLs through the Tessera response channel; resolve the selected movie stream in the add-on when Play is pressed.
 
