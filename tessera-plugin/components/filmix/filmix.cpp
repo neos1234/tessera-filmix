@@ -208,19 +208,21 @@ class FilmixCard : public tessera::Card {
 
   void answer(JsonObjectConst message) {
     const uint32_t reply = message["re"] | 0u;
-    if (reply == devices_asked_) {
+    if (devices_asked_ && reply == devices_asked_) {
       devices_asked_ = 0;
-      if (message["ok"] | false) {
-        devices_.clear();
+      devices_.clear();
+      const bool discovery_ok = message["ok"] | false;
+      if (discovery_ok) {
         for (JsonObjectConst item : message["result"]["devices"].as<JsonArrayConst>()) {
           Device device;
           device.id = item["id"] | "";
           device.name = item["name"] | "DLNA renderer";
           if (!device.id.empty()) devices_.push_back(device);
         }
-      } else {
-        devices_.clear();
       }
+      ESP_LOGI(TAG, "DLNA discovery response: request_id=%u ok=%s renderer_count=%u",
+               static_cast<unsigned>(reply), discovery_ok ? "true" : "false",
+               static_cast<unsigned>(devices_.size()));
       if (play_when_devices_ready_) {
         play_when_devices_ready_ = false;
         if (!devices_.empty()) {
@@ -410,7 +412,14 @@ class FilmixCard : public tessera::Card {
   }
 
   void ask_devices() {
+    if (devices_asked_) {
+      ESP_LOGI(TAG, "DLNA discovery already pending: request_id=%u",
+               static_cast<unsigned>(devices_asked_));
+      return;
+    }
     devices_asked_ = ask("devices");
+    ESP_LOGI(TAG, "DLNA discovery request submitted: request_id=%u",
+             static_cast<unsigned>(devices_asked_));
     if (!devices_asked_) note_text_ = plugin_->text("error");
   }
 
