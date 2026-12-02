@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.11 - 2026-12-02
+- Automatically discover DLNA renderers and resume a pending playback request when the device list is empty.
+
 ## 0.1.10 - 2026-12-02
 - Log Filmix playback button presses, request submission IDs and Home Assistant playback responses.
 - Distinguish an unsent playback command from a playback failure returned by Home Assistant.
