@@ -5,7 +5,7 @@
 - Send the original Filmix CDN source URL directly to the selected DLNA renderer for movies and episodes instead of routing playback through the add-on proxy.
 
 
-## Add-on 0.4.24 - 2026-12-02
+## 0.4.24 - 2026-12-02
 - Fix movie-options logging to use the normalized qualities array instead of the removed streams field, preventing movie-card lookup failures.
 
 
