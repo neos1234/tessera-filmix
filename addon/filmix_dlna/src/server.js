@@ -77,6 +77,18 @@ function log(...args) {
   if (["trace", "debug", "info"].includes(logLevel)) console.log("[tessera-filmix]", ...args);
 }
 
+function pruneExpiredFilmixStreams() {
+  const now = Date.now();
+  for (const [token, stream] of filmixStreams) {
+    if (stream.expiresAt <= now) filmixStreams.delete(token);
+  }
+  while (filmixStreams.size > 1000) {
+    const oldestToken = filmixStreams.keys().next().value;
+    if (!oldestToken) break;
+    filmixStreams.delete(oldestToken);
+  }
+}
+
 function decodeXml(value) {
   return String(value || "")
     .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
@@ -269,6 +281,7 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; translations=" + translationNames.join(" | "));
     const title = getMovieTitle(playerData);
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
+    pruneExpiredFilmixStreams();
     const baseUrl = publicBaseUrl(req);
     const options = resolvedOptions.map((item) => ({
       translation: item.translation,
