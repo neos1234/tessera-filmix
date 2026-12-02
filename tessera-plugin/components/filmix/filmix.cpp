@@ -190,6 +190,7 @@ class FilmixCard : public tessera::Card {
         }
         render();
       } else {
+        ESP_LOGI(TAG, "Play button tapped");
         play();
       }
     }
@@ -293,6 +294,13 @@ class FilmixCard : public tessera::Card {
     }
 
     if (reply == play_asked_) {
+      ESP_LOGI(TAG, "Play response received: request_id=%u ok=%s",
+               static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
+      if (!(message["ok"] | false)) {
+        const char *error = message["error"] | message["message"] | "no error details";
+        ESP_LOGW(TAG, "Play command failed: request_id=%u error=%s",
+                 static_cast<unsigned>(reply), error);
+      }
       play_asked_ = 0;
       if (message["ok"] | false) {
         const std::string state = message["result"]["state"] | "";
@@ -569,6 +577,11 @@ class FilmixCard : public tessera::Card {
     const auto *qualities = selected_qualities();
     if (translations_.empty() || !qualities || qualities->empty() ||
         devices_.empty() || device_index_ >= devices_.size()) {
+      ESP_LOGW(TAG, "Play aborted: translations=%u qualities=%u devices=%u device_index=%u",
+               static_cast<unsigned>(translations_.size()),
+               static_cast<unsigned>(qualities ? qualities->size() : 0),
+               static_cast<unsigned>(devices_.size()),
+               static_cast<unsigned>(device_index_));
       note_text_ = devices_.empty() ? plugin_->text("no_devices") : plugin_->text("error");
       render();
       return;
@@ -593,8 +606,14 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s url_length=%u",
+             series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
+             devices_[device_index_].name.c_str(),
+             static_cast<unsigned>(selected_url_.size()));
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
-    note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("error");
+    ESP_LOGI(TAG, "Playback request send result: request_id=%u",
+             static_cast<unsigned>(play_asked_));
+    note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("send_failed");
     render();
   }
 
