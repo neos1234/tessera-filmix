@@ -186,7 +186,21 @@ async def async_setup_entry(hass: HomeAssistant, entry) -> bool:
             if not clients:
                 raise HomeAssistantError("Filmix DLNA is not configured")
             active = next(iter(clients.values()))
-            return await active.command(dict(call.data))
+            _LOGGER.info("Filmix HA service handler entered: command=%s data_keys=%s",
+                         call.data.get("command", "<missing>"), sorted(call.data.keys()))
+            try:
+                result = await active.command(dict(call.data))
+                if not isinstance(result, dict):
+                    raise HomeAssistantError(
+                        f"Filmix command returned an invalid response type: {type(result).__name__}"
+                    )
+                _LOGGER.info("Filmix HA service handler completed: command=%s result_keys=%s",
+                             call.data.get("command", "<missing>"), sorted(result.keys()))
+                return result
+            except Exception:
+                _LOGGER.exception("Filmix HA service handler failed: command=%s",
+                                  call.data.get("command", "<missing>"))
+                raise
 
         hass.services.async_register(
             DOMAIN,
