@@ -60,7 +60,12 @@ app.use("/api", (req, res, next) => {
 
 function publicBaseUrl(req) {
   const configured = String(process.env.PUBLIC_BASE_URL || "").trim();
-  if (!configured) return req.protocol + "://" + req.get("host");
+  if (!configured) {
+    const fallback = req.protocol + "://" + req.get("host");
+    log("PUBLIC_BASE_URL is not set; DLNA playback URL uses request host " +
+      new URL(fallback).host + ". Set public_base_url to the Home Assistant LAN address if the TV cannot reach it.");
+    return fallback;
+  }
   const parsed = new URL(configured);
   if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) {
     throw new Error("PUBLIC_BASE_URL must be an absolute HTTP(S) URL without credentials");
@@ -311,6 +316,11 @@ app.post("/api/filmix/play-episode", async (req, res) => {
       expiresAt
     });
     const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
+    log("Filmix playback proxy prepared: host=" + new URL(playbackUrl).host +
+      "; quality=" + selected.variant.quality +
+      "; translation=" + selected.translation +
+      "; mime_type=" + inferMimeType(selected.variant.url) +
+      "; range_proxy=true");
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
@@ -347,6 +357,11 @@ app.post("/api/filmix/play", async (req, res) => {
       expiresAt
     });
     const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
+    log("Filmix playback proxy prepared: host=" + new URL(playbackUrl).host +
+      "; quality=" + selected.variant.quality +
+      "; translation=" + selected.candidate.translationName +
+      "; mime_type=" + inferMimeType(selected.variant.url) +
+      "; range_proxy=true");
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
@@ -363,7 +378,7 @@ app.post("/api/filmix/play", async (req, res) => {
   }
 });
 
-app.get("/api/filmix/stream/:token", async (req, res) => {
+async function handleFilmixStream(req, res) {
   const entry = filmixStreams.get(String(req.params.token || ""));
   if (!entry || entry.expiresAt <= Date.now()) {
     filmixStreams.delete(String(req.params.token || ""));
@@ -385,6 +400,7 @@ app.get("/api/filmix/stream/:token", async (req, res) => {
       if (!res.writableEnded) controller.abort();
     });
     const upstream = await upstreamFetch(entry.mediaUrl, {
+      method: req.method,
       headers,
       redirect: "follow",
       signal: controller.signal
@@ -396,14 +412,17 @@ app.get("/api/filmix/stream/:token", async (req, res) => {
     }
     if (!res.hasHeader("content-type")) res.setHeader("Content-Type", entry.mimeType);
     res.setHeader("Cache-Control", "no-store");
-    if (!upstream.body) return res.end();
+    if (req.method === "HEAD" || !upstream.body) return res.end();
     Readable.fromWeb(upstream.body).pipe(res);
   } catch (error) {
     if (!res.headersSent) res.status(502).json({ error: "Upstream media request failed" });
     else res.end();
     log("Filmix stream proxy failed:", error.message);
   }
-});
+}
+
+app.head("/api/filmix/stream/:token", handleFilmixStream);
+app.get("/api/filmix/stream/:token", handleFilmixStream);
 
 setInterval(() => {
   const now = Date.now();
