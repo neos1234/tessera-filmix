@@ -294,7 +294,7 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; options_count=" + options.length +
       "; stream_count=" + streamCount +
       "; options=" + options.map((item) =>
-        item.translation + "[" + item.streams.map((stream) => stream.quality).join(",") + "]"
+        item.translation + "[" + item.qualities.join(",") + "]"
       ).join("; "));
     res.setHeader("Cache-Control", "no-store");
     res.json({ url: pageUrl, title, options });
