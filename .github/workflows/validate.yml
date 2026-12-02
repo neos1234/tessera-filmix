@@ -23,6 +23,9 @@ jobs:
           node --check src/filmix-auth.js
           node --check src/filmix-player.js
           npm test
+      - name: Build Home Assistant add-on image (amd64)
+        working-directory: filmix_dlna
+        run: docker build --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:3.19 -t tessera-filmix-dlna:ci .
 
   home-assistant-integration:
     name: Home Assistant integration syntax
