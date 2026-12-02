@@ -391,6 +391,8 @@ class FilmixCard : public tessera::Card {
   struct Translation {
     std::string name;
     std::vector<int> qualities;
+    std::vector<std::string> playback_urls;
+    std::vector<std::string> mime_types;
     std::vector<Season> seasons;
   };
 
@@ -529,9 +531,21 @@ class FilmixCard : public tessera::Card {
     for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
       Translation translation;
       translation.name = item["translation"] | "";
-      for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
-        const int value = quality | 0;
-        if (value > 0) translation.qualities.push_back(value);
+      for (JsonObjectConst stream : item["streams"].as<JsonArrayConst>()) {
+        const int value = stream["quality"] | 0;
+        const std::string playback_url = stream["playbackUrl"] | "";
+        if (value > 0 && !playback_url.empty()) {
+          translation.qualities.push_back(value);
+          translation.playback_urls.push_back(playback_url);
+          translation.mime_types.push_back(stream["mimeType"] | "video/mp4");
+        }
+      }
+      // Backward compatibility with older add-on responses that only contain quality numbers.
+      if (translation.qualities.empty()) {
+        for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
+          const int value = quality | 0;
+          if (value > 0) translation.qualities.push_back(value);
+        }
       }
       if (!translation.name.empty() && !translation.qualities.empty()) translations_.push_back(translation);
     }
@@ -650,6 +664,12 @@ class FilmixCard : public tessera::Card {
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
     request["data"]["device_id"] = devices_[device_index_].id;
+    request["data"]["title"] = selected_title_;
+    if (!series_mode_ && quality_index_ < translation.playback_urls.size()) {
+      request["data"]["playback_url"] = translation.playback_urls[quality_index_];
+      if (quality_index_ < translation.mime_types.size())
+        request["data"]["playback_mime_type"] = translation.mime_types[quality_index_];
+    }
     if (series_mode_) {
       const auto *season = selected_season();
       const auto *episode = selected_episode();
@@ -661,10 +681,13 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
-    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s url_length=%u",
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s page_url_length=%u cached_stream=%s stream_url_length=%u",
              series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
              devices_[device_index_].name.c_str(), devices_[device_index_].id.c_str(),
-             static_cast<unsigned>(selected_url_.size()));
+             static_cast<unsigned>(selected_url_.size()),
+             (!series_mode_ && quality_index_ < translation.playback_urls.size()) ? "true" : "false",
+             (!series_mode_ && quality_index_ < translation.playback_urls.size())
+               ? static_cast<unsigned>(translation.playback_urls[quality_index_].size()) : 0u);
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     ESP_LOGI(TAG, "Playback request send result: request_id=%u",
              static_cast<unsigned>(play_asked_));
