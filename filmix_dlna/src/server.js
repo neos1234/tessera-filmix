@@ -283,16 +283,15 @@ app.get("/api/filmix/movie", async (req, res) => {
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
     pruneExpiredFilmixStreams();
 
-    // Keep the full Filmix CDN source URLs available from the movie API for clients
-    // that explicitly request them. The default Tessera response stays compact so
-    // long CDN URLs cannot overflow the Tessera response channel.
-    if (String(req.query.include_streams || "") === "1") {
-      for (const item of resolvedOptions) {
-        for (const stream of item.streams || []) {
-          log("Filmix source stream extracted: translation=" + item.translation +
-            "; quality=" + stream.quality +
-            "; source_url=" + stream.url);
-        }
+    // Always log the real Filmix CDN source URLs. Do not hide them behind
+    // include_streams: they are the actual media URLs selected by Filmix.
+    // They are logged only; Tessera still receives the compact translation/quality list
+    // so long CDN URLs cannot overflow the Tessera response channel.
+    for (const item of resolvedOptions) {
+      for (const stream of item.streams || []) {
+        log("Filmix source stream: translation=" + item.translation +
+          "; quality=" + stream.quality +
+          "; source_url=" + stream.url);
       }
     }
 
