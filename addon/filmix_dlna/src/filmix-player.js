@@ -13,17 +13,44 @@ function encodeUtf8ToBase64(value) {
   return Buffer.from(normalized, "binary").toString("base64");
 }
 
+// Decoder adapted from the MIT-licensed n0madic/go-filmix site decoder.
+function removeGarbageChunk(source, chunk) {
+  const direct = source.indexOf(chunk);
+  if (direct >= 0) return source.slice(0, direct) + source.slice(direct + chunk.length);
+  const floor = Math.max(4, Math.floor(chunk.length / 4));
+  for (let length = chunk.length - 1; length >= floor; length -= 1) {
+    const prefix = chunk.slice(0, length);
+    const suffix = chunk.slice(length);
+    const prefixAt = source.indexOf(prefix);
+    if (prefixAt < 0) continue;
+    const suffixAtRelative = source.indexOf(suffix, prefixAt + prefix.length);
+    if (suffixAtRelative < 0) continue;
+    const suffixAt = suffixAtRelative;
+    return source.slice(0, prefixAt) +
+      source.slice(prefixAt + prefix.length, suffixAt) +
+      source.slice(suffixAt + suffix.length);
+  }
+  return null;
+}
+
 export function decodePlayerjsValue(value) {
   const source = String(value || "");
   if (!source.startsWith("#2")) return source;
-  let payload = source.slice(2);
+  let payload = source.slice(2).replace(/:\s*<:/g, "");
   for (let index = 4; index >= 0; index -= 1) {
-    const marker = ":<:" + encodeUtf8ToBase64(decodeKeys[index]);
-    payload = payload.split(marker).join("");
+    const marker = encodeUtf8ToBase64(decodeKeys[index]);
+    payload = removeGarbageChunk(payload, marker);
+    if (payload === null) return "";
   }
-  const binary = Buffer.from(payload, "base64").toString("binary");
-  const encoded = binary.split("").map((char) => "%" + char.charCodeAt(0).toString(16).padStart(2, "0")).join("");
-  try { return decodeURIComponent(encoded); } catch { return ""; }
+  payload = payload.replace(/\s+/g, "");
+  if (payload.length % 4) payload += "=".repeat(4 - payload.length % 4);
+  try {
+    const decoded = Buffer.from(payload, "base64");
+    if (decoded.some((byte) => (byte < 0x20 && ![9, 10, 13].includes(byte)) || byte === 0x7f)) return "";
+    return decoded.toString("utf8");
+  } catch {
+    return "";
+  }
 }
 
 function normalizeUrl(value) {
@@ -38,18 +65,29 @@ function normalizeUrl(value) {
 
 function parseVariants(value) {
   const variants = [];
-  for (const chunk of String(value || "").split(",").map((part) => part.trim()).filter(Boolean)) {
-    // Filmix uses labels such as [480p], [720p], and [1080p], not just [480].
-    // Match the complete label, then parse its leading numeric quality like the
-    // reference Filmix API implementation does.
-    const match = chunk.match(/^\[([^\]]+)\](https?:\/\/\S+)$/i);
-    if (!match) continue;
-    const quality = Number.parseInt(match[1], 10);
+  const pattern = /\[([^\]]+)\](https?:\/\/[^,\s]+)/gi;
+  for (const match of String(value || "").matchAll(pattern)) {
+    const label = match[1].trim().toUpperCase();
+    const quality = label.includes("4K") || label.includes("UHD")
+      ? 2160
+      : Number.parseInt(label, 10);
     if (!Number.isFinite(quality) || quality <= 0) continue;
     const url = normalizeUrl(match[2]);
     if (url) variants.push({ quality, url });
   }
-  return variants.sort((a, b) => a.quality - b.quality);
+  return [...new Map(variants.map((item) => [item.quality, item])).values()]
+    .sort((a, b) => a.quality - b.quality);
+}
+
+function parseMovieManifest(payload) {
+  let manifest;
+  try { manifest = JSON.parse(payload); } catch {
+    throw new Error("Filmix movie manifest is not valid JSON");
+  }
+  const entries = Array.isArray(manifest) ? manifest : [manifest];
+  const entry = entries.find((item) => item && typeof item.file === "string");
+  if (!entry) throw new Error("Filmix movie manifest has no playable file entry");
+  return parseVariants(entry.file);
 }
 
 export function getMovieTitle(playerData) {
@@ -60,7 +98,7 @@ export function getMovieTitle(playerData) {
   return "";
 }
 
-export function getMovieCandidates(playerData) {
+export async function getMovieCandidates(playerData, fetchManifest) {
   const translations = playerData?.message?.translations?.video;
   if (!translations || typeof translations !== "object") {
     throw new Error("Filmix player-data does not contain video translations");
@@ -68,9 +106,19 @@ export function getMovieCandidates(playerData) {
   const candidates = [];
   for (const [translationName, encoded] of Object.entries(translations)) {
     if (typeof encoded !== "string" || !encoded.startsWith("#2")) continue;
-    const decoded = decodePlayerjsValue(encoded);
-    if (!decoded || decoded.startsWith("http")) continue;
-    const variants = parseVariants(decoded);
+    const decoded = decodePlayerjsValue(encoded).trim();
+    if (!decoded) continue;
+    let variants = parseVariants(decoded);
+    if (!variants.length) {
+      const manifestUrl = normalizeUrl(decoded);
+      if (!manifestUrl || typeof fetchManifest !== "function") continue;
+      let manifest = await fetchManifest(manifestUrl);
+      if (String(manifest).trim().startsWith("#2")) {
+        manifest = decodePlayerjsValue(String(manifest).trim());
+      }
+      if (!manifest) continue;
+      variants = parseMovieManifest(manifest);
+    }
     if (variants.length) candidates.push({ translationName, variants });
   }
   return candidates;
@@ -99,8 +147,9 @@ export function chooseMovieVariant(candidates, { quality = "max", translation = 
   return { candidate, variant: exact || lower || sorted[0] };
 }
 
-export function listMovieOptions(playerData) {
-  return getMovieCandidates(playerData).map((candidate) => ({
+export async function listMovieOptions(playerData, fetchManifest) {
+  const candidates = await getMovieCandidates(playerData, fetchManifest);
+  return candidates.map((candidate) => ({
     translation: candidate.translationName,
     qualities: candidate.variants.map((variant) => variant.quality)
   }));
