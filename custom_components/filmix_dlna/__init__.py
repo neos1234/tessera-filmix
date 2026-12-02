@@ -32,7 +32,7 @@ COMMAND_SCHEMA = vol.Schema(
         vol.Optional("title"): str,
         vol.Optional("quality"): vol.Coerce(str),
         vol.Optional("translation"): str,
-        vol.Optional("device_id"): str,
+        vol.Optional("renderer_id"): str,
         vol.Optional("season"): vol.Coerce(int),
         vol.Optional("episode"): vol.Coerce(int),
     },
@@ -85,9 +85,9 @@ class FilmixClient:
         command = data["command"]
         url = data.get("url", "")
         _LOGGER.info(
-            "Filmix command dispatch: command=%s url_length=%d quality=%s translation=%s device_id=%s season=%s episode=%s",
+            "Filmix command dispatch: command=%s url_length=%d quality=%s translation=%s renderer_id=%s season=%s episode=%s",
             command, len(url), data.get("quality", "<default>"),
-            data.get("translation", "<default>"), data.get("device_id", "<none>"),
+            data.get("translation", "<default>"), data.get("renderer_id", "<none>"),
             data.get("season", "<none>"), data.get("episode", "<none>"),
         )
         if command in ("movie", "series", "play_movie", "play_episode"):
@@ -132,13 +132,13 @@ class FilmixClient:
                 resolved.get("mimeType", "video/mp4"),
                 source_url.split("/", 3)[2] if "://" in source_url else "<invalid>",
             )
-            _LOGGER.info("Filmix playback step 3/3: sending original source URL directly to DLNA renderer; device_id=%s",
-                         data.get("device_id", "<none>"))
+            _LOGGER.info("Filmix playback step 3/3: sending original source URL directly to DLNA renderer; renderer_id=%s",
+                         data.get("renderer_id", "<none>"))
             played = await self.request(
                 "POST",
                 "/api/dlna/play",
                 payload={
-                    "deviceId": data.get("device_id", ""),
+                    "deviceId": data.get("renderer_id", ""),
                     "mediaUrl": source_url,
                     "title": resolved.get("title", "Filmix"),
                     "mimeType": resolved.get("mimeType", "video/mp4"),
@@ -159,11 +159,11 @@ class FilmixClient:
             }
         if command in ("pause", "resume", "stop"):
             return await self.request(
-                "POST", f"/api/dlna/{command}", payload={"deviceId": data.get("device_id", "")}
+                "POST", f"/api/dlna/{command}", payload={"deviceId": data.get("renderer_id", "")}
             )
         if command == "status":
             return await self.request(
-                "GET", "/api/dlna/status", params={"deviceId": data.get("device_id", "")}
+                "GET", "/api/dlna/status", params={"deviceId": data.get("renderer_id", "")}
             )
         raise HomeAssistantError("Unsupported Filmix command")
 
