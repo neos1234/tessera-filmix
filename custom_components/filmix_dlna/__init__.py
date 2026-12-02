@@ -121,15 +121,31 @@ class FilmixClient:
                 selected["season"] = data.get("season", 1)
                 selected["episode"] = data.get("episode", 1)
                 resolved = await self.request("POST", "/api/filmix/play-episode", payload=selected)
+            elif data.get("playback_url"):
+                # The movie options response already contains a short-lived add-on
+                # proxy URL for the exact translation and quality selected on screen.
+                # Reuse it instead of resolving Filmix player-data a second time.
+                resolved = {
+                    "playbackUrl": data["playback_url"],
+                    "mimeType": data.get("playback_mime_type") or "video/mp4",
+                    "title": data.get("title") or "Filmix",
+                    "quality": selected["quality"],
+                    "translation": selected["translation"],
+                }
+                _LOGGER.info(
+                    "Filmix playback step 2/3: reusing selected stream proxy; quality=%s translation=%s mime_type=%s proxy_url=%s",
+                    resolved["quality"], resolved["translation"],
+                    resolved["mimeType"], resolved["playbackUrl"],
+                )
             else:
-                # Always resolve the selected quality on the add-on immediately
-                # before playback. Cached URLs from the options screen may expire.
+                # Backward compatibility for clients that do not send a cached proxy URL.
                 resolved = await self.request("POST", "/api/filmix/resolve", payload=selected)
-            _LOGGER.info(
-                "Filmix playback step 2/3: source resolved by add-on; quality=%s translation=%s mime_type=%s proxy_url=%s",
-                resolved.get("quality", 0), resolved.get("translation", ""),
-                resolved.get("mimeType", "video/mp4"), resolved.get("playbackUrl", "<missing>"),
-            )
+            if command == "play_episode":
+                _LOGGER.info(
+                    "Filmix playback step 2/3: episode source resolved by add-on; quality=%s translation=%s mime_type=%s proxy_url=%s",
+                    resolved.get("quality", 0), resolved.get("translation", ""),
+                    resolved.get("mimeType", "video/mp4"), resolved.get("playbackUrl", "<missing>"),
+                )
             _LOGGER.info("Filmix playback step 3/3: sending proxy URL to DLNA renderer; device_id=%s",
                          data.get("device_id", "<none>"))
             played = await self.request(
