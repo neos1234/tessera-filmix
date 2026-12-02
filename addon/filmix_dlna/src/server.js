@@ -202,7 +202,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.12",
+    version: "0.4.15",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -416,9 +416,15 @@ app.get("/api/dlna/devices", (_req, res) => {
   res.json({ devices: [...renderers.values()].map(publicRenderer) });
 });
 
-app.post("/api/dlna/discover", (_req, res) => {
-  discoverRenderers();
-  res.status(202).json({ ok: true, message: "SSDP discovery started" });
+app.post("/api/dlna/discover", async (_req, res) => {
+  try {
+    const devices = await discoverRenderers();
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ok: true, devices });
+  } catch (error) {
+    log("DLNA discovery failed:", error.message);
+    res.status(502).json({ ok: false, error: error.message });
+  }
 });
 
 app.post("/api/dlna/play", async (req, res) => {
@@ -489,13 +495,38 @@ app.get("/api/dlna/status", async (req, res) => {
 });
 
 const ssdp = new SsdpClient({});
-function discoverRenderers() {
-  for (const target of [
-    "urn:schemas-upnp-org:device:MediaRenderer:1",
-    "urn:schemas-upnp-org:service:AVTransport:1"
-  ]) {
-    try { ssdp.search(target); } catch (error) { log("SSDP search failed:", error.message); }
-  }
+let discoveryInFlight = null;
+
+function discoverRenderers(timeoutMs = 4500) {
+  if (discoveryInFlight) return discoveryInFlight;
+
+  const scan = new Promise((resolve) => {
+    const startedAt = Date.now();
+    const timer = setTimeout(() => {
+      const devices = [...renderers.values()].map(publicRenderer);
+      log("SSDP discovery finished in " + (Date.now() - startedAt) +
+        "ms; renderer_count=" + devices.length +
+        "; renderers=" + devices.map((device) => device.name).join(" | "));
+      resolve(devices);
+    }, timeoutMs);
+
+    for (const target of [
+      "urn:schemas-upnp-org:device:MediaRenderer:1",
+      "urn:schemas-upnp-org:service:AVTransport:1"
+    ]) {
+      try {
+        ssdp.search(target);
+      } catch (error) {
+        log("SSDP search failed for", target + ":", error.message);
+      }
+    }
+  });
+
+  discoveryInFlight = scan.finally(() => {
+    if (discoveryInFlight === discoveryPromise) discoveryInFlight = null;
+  });
+  const discoveryPromise = discoveryInFlight;
+  return discoveryInFlight;
 }
 
 ssdp.on("response", (headers) => {
