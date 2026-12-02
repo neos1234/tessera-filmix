@@ -327,6 +327,12 @@ class FilmixCard : public tessera::Card {
     if (reply == play_asked_) {
       ESP_LOGI(TAG, "Play response received: request_id=%u ok=%s",
                static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
+      // Preserve the complete service response: Tessera/HA may return a
+      // structured error that is not represented by the short error field.
+      std::string response_json;
+      serializeJson(message, response_json);
+      ESP_LOGW(TAG, "Play HA response payload: request_id=%u payload=%s",
+               static_cast<unsigned>(reply), response_json.c_str());
       if (!(message["ok"] | false)) {
         const char *error = message["error"] | "";
         if (!error[0]) error = message["message"] | "no error details";
