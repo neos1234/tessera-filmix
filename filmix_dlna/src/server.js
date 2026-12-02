@@ -332,22 +332,11 @@ app.post("/api/filmix/play-episode", async (req, res) => {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
     const selected = await resolveSeriesEpisode(playerData, { season, episode, quality, translation }, upstreamFetch);
     if (!selected?.variant?.url) return res.status(404).json({ error: "Requested series episode or quality is not available" });
-    const token = randomBytes(32).toString("hex");
-    const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
-    filmixStreams.set(token, {
-      mediaUrl: selected.variant.url,
-      referer: pageUrl,
-      mimeType: inferMimeType(selected.variant.url),
-      expiresAt
-    });
-    const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
-    log("Filmix episode source URL selected: " + selected.variant.url);
-    log("Filmix episode playback URL prepared: " + playbackUrl);
-    log("Filmix play step 4/4: proxy URL prepared; host=" + new URL(playbackUrl).host +
+    log("Filmix episode original source URL selected for direct DLNA playback: " + selected.variant.url);
+    log("Filmix episode direct source ready: host=" + new URL(selected.variant.url).host +
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.translation +
-      "; mime_type=" + inferMimeType(selected.variant.url) +
-      "; range_proxy=true");
+      "; mime_type=" + inferMimeType(selected.variant.url));
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
@@ -357,8 +346,7 @@ app.post("/api/filmix/play-episode", async (req, res) => {
       episode,
       quality: selected.variant.quality,
       mimeType: inferMimeType(selected.variant.url),
-      playbackUrl,
-      expiresAt: new Date(expiresAt).toISOString()
+      sourceUrl: selected.variant.url
     });
   } catch (error) {
     log("Filmix episode source resolution failed:", error.message);
@@ -390,21 +378,12 @@ async function resolveMovieHandler(req, res) {
     log("Filmix variant selected: translation=" + selected.candidate.translationName +
       "; quality=" + selected.variant.quality + "; mime_type=" + inferMimeType(selected.variant.url));
     log("Filmix source video URL resolved by add-on: " + selected.variant.url);
-    const token = randomBytes(32).toString("hex");
-    const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
-    filmixStreams.set(token, {
-      mediaUrl: selected.variant.url,
-      referer: pageUrl,
-      mimeType: inferMimeType(selected.variant.url),
-      expiresAt
-    });
-    const playbackUrl = publicBaseUrl(req) + "/api/filmix/stream/" + token;
-    log("Filmix playback URL for downstream player: " + playbackUrl);
-    log("Filmix playback proxy prepared: host=" + new URL(playbackUrl).host +
+    log("Filmix original source URL selected for direct DLNA playback: " + selected.variant.url);
+    log("Filmix direct source ready: host=" + new URL(selected.variant.url).host +
       "; quality=" + selected.variant.quality +
       "; translation=" + selected.candidate.translationName +
       "; mime_type=" + inferMimeType(selected.variant.url) +
-      "; range_proxy=true; elapsed_ms=" + (Date.now() - startedAt));
+      "; elapsed_ms=" + (Date.now() - startedAt));
     res.setHeader("Cache-Control", "no-store");
     res.json({
       ok: true,
@@ -412,8 +391,7 @@ async function resolveMovieHandler(req, res) {
       translation: selected.candidate.translationName,
       quality: selected.variant.quality,
       mimeType: inferMimeType(selected.variant.url),
-      playbackUrl,
-      expiresAt: new Date(expiresAt).toISOString()
+      sourceUrl: selected.variant.url
     });
   } catch (error) {
     log("Filmix source resolution failed after " + (Date.now() - startedAt) + "ms:", error.stack || error.message);
