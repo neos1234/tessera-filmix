@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.16 - 2026-12-02
+- Fix C++ compilation with the current Tessera plugin API: `plugin_id()` returns `const char*`, not `std::string`.
+
+
 ## 0.1.15 - 2026-12-02
 - Add INFO-level diagnostics for Filmix plugin setup, tile taps, card opening and touch coordinates.
 
