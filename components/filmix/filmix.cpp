@@ -663,7 +663,9 @@ class FilmixCard : public tessera::Card {
     JsonDocument request;
     request["ask"] = "call_service:filmix_dlna.command";
     request["data"]["command"] = series_mode_ ? "play_episode" : "play_movie";
-    request["data"]["url"] = selected_url_;
+    // A cached movie playback_url is already resolved by the add-on; sending the page URL too
+    // wastes payload space and can push the Tessera request over its 512-byte limit.
+    if (series_mode_) request["data"]["url"] = selected_url_;
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
     request["data"]["device_id"] = devices_[device_index_].id;
