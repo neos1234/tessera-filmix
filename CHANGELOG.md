@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.17 - 2026-12-02
+- Reduce movie playback command payload by omitting the Filmix page URL when a resolved stream URL is already available.
+
 ## 0.1.16 - 2026-12-02
 - Fix C++ compilation with the current Tessera plugin API: `plugin_id()` returns `const char*`, not `std::string`.
 
