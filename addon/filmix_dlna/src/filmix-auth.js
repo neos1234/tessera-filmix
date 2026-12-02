@@ -76,12 +76,21 @@ export class FilmixAuthClient {
     page.pathname = page.pathname.replace(/\/$/, "");
     await this.ensureAuthenticated();
     const postId = moviePath[1];
+    // Warm up the canonical post page: Filmix stores opaque server-side state
+    // and may reject player-data with 403 until the page has been visited.
+    const warmUp = await this.request(page.toString(), {
+      headers: { Accept: "text/html,application/xhtml+xml" }
+    });
+    if (!warmUp.ok) {
+      throw new Error("Filmix post page warm-up returned HTTP " + warmUp.status);
+    }
+    const referer = warmUp.url || page.toString();
     const body = new URLSearchParams({ post_id: postId, showfull: "true" });
     const response = await this.request(this.baseUrl + "/api/movies/player-data?t=" + Date.now(), {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Referer": page.toString(),
+        "Referer": referer,
         "Origin": this.baseUrl,
         "X-Requested-With": "XMLHttpRequest",
         "Accept": "application/json, text/javascript, */*; q=0.01"
@@ -98,6 +107,23 @@ export class FilmixAuthClient {
     }
     if (!data?.message) throw new Error("Filmix player-data response has no movie information");
     return data;
+  }
+
+  async fetchManifest(manifestUrl) {
+    const url = new URL(String(manifestUrl || ""));
+    if (!/^https?:$/.test(url.protocol) || !/(^|\.)filmix\./i.test(url.hostname)) {
+      throw new Error("Filmix manifest URL must use an official Filmix host");
+    }
+    const response = await this.request(url.toString(), {
+      headers: {
+        Accept: "text/plain,application/json,*/*",
+        Referer: this.baseUrl + "/"
+      }
+    });
+    if (!response.ok) throw new Error("Filmix manifest returned HTTP " + response.status);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length > 8 * 1024 * 1024) throw new Error("Filmix manifest is too large");
+    return iconv.decode(bytes, "win1251");
   }
 
   async search(query) {
