@@ -282,7 +282,6 @@ app.get("/api/filmix/movie", async (req, res) => {
     const title = getMovieTitle(playerData);
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
     pruneExpiredFilmixStreams();
-    const baseUrl = publicBaseUrl(req);
     // Return only translation names and quality numbers to the Tessera screen.
     // The selected stream and proxy token are resolved only after Play is pressed.
     const options = resolvedOptions.map((item) => ({
