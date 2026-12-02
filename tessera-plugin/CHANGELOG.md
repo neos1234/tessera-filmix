@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.18 - 2026-12-02
+- Stop sending long proxy URLs through the Tessera response channel; resolve the selected movie stream in the add-on when Play is pressed.
+
 ## 0.1.17 - 2026-12-02
 - Reduce movie playback command payload by omitting the Filmix page URL when a resolved stream URL is already available.
 

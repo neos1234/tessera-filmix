@@ -394,8 +394,6 @@ class FilmixCard : public tessera::Card {
   struct Translation {
     std::string name;
     std::vector<int> qualities;
-    std::vector<std::string> playback_urls;
-    std::vector<std::string> mime_types;
     std::vector<Season> seasons;
   };
 
@@ -534,14 +532,9 @@ class FilmixCard : public tessera::Card {
     for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
       Translation translation;
       translation.name = item["translation"] | "";
-      for (JsonObjectConst stream : item["streams"].as<JsonArrayConst>()) {
-        const int value = stream["quality"] | 0;
-        const std::string playback_url = stream["playbackUrl"] | "";
-        if (value > 0 && !playback_url.empty()) {
-          translation.qualities.push_back(value);
-          translation.playback_urls.push_back(playback_url);
-          translation.mime_types.push_back(stream["mimeType"] | "video/mp4");
-        }
+      for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
+        const int value = quality | 0;
+        if (value > 0) translation.qualities.push_back(value);
       }
       // Backward compatibility with older add-on responses that only contain quality numbers.
       if (translation.qualities.empty()) {
@@ -663,18 +656,12 @@ class FilmixCard : public tessera::Card {
     JsonDocument request;
     request["ask"] = "call_service:filmix_dlna.command";
     request["data"]["command"] = series_mode_ ? "play_episode" : "play_movie";
-    // A cached movie playback_url is already resolved by the add-on; sending the page URL too
-    // wastes payload space and can push the Tessera request over its 512-byte limit.
-    if (series_mode_) request["data"]["url"] = selected_url_;
+    // Resolve the selected variant inside the add-on. Long proxy URLs are not
+    // sent through the size-limited Tessera response channel.
+    request["data"]["url"] = selected_url_;
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
     request["data"]["device_id"] = devices_[device_index_].id;
-    request["data"]["title"] = selected_title_;
-    if (!series_mode_ && quality_index_ < translation.playback_urls.size()) {
-      request["data"]["playback_url"] = translation.playback_urls[quality_index_];
-      if (quality_index_ < translation.mime_types.size())
-        request["data"]["playback_mime_type"] = translation.mime_types[quality_index_];
-    }
     if (series_mode_) {
       const auto *season = selected_season();
       const auto *episode = selected_episode();
@@ -686,13 +673,10 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
-    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s page_url_length=%u cached_stream=%s stream_url_length=%u",
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s page_url_length=%u",
              series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
              devices_[device_index_].name.c_str(), devices_[device_index_].id.c_str(),
-             static_cast<unsigned>(selected_url_.size()),
-             (!series_mode_ && quality_index_ < translation.playback_urls.size()) ? "true" : "false",
-             (!series_mode_ && quality_index_ < translation.playback_urls.size())
-               ? static_cast<unsigned>(translation.playback_urls[quality_index_].size()) : 0u);
+             static_cast<unsigned>(selected_url_.size()));
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
     ESP_LOGI(TAG, "Playback request send result: request_id=%u",
              static_cast<unsigned>(play_asked_));

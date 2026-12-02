@@ -223,7 +223,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.22",
+    version: "0.4.23",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -283,35 +283,13 @@ app.get("/api/filmix/movie", async (req, res) => {
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
     pruneExpiredFilmixStreams();
     const baseUrl = publicBaseUrl(req);
+    // Return only translation names and quality numbers to the Tessera screen.
+    // The selected stream and proxy token are resolved only after Play is pressed.
     const options = resolvedOptions.map((item) => ({
       translation: item.translation,
-      qualities: item.qualities,
-      streams: item.streams.map((stream) => {
-        const token = randomBytes(32).toString("hex");
-        const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
-        const mimeType = inferMimeType(stream.url);
-        const playbackUrl = baseUrl + "/api/filmix/stream/" + token;
-        log("Filmix source stream extracted: translation=" + item.translation +
-          "; quality=" + stream.quality +
-          "; mime_type=" + mimeType +
-          "; source_url=" + stream.url);
-        log("Filmix playback proxy URL prepared: quality=" + stream.quality +
-          "; playback_url=" + playbackUrl);
-        filmixStreams.set(token, {
-          mediaUrl: stream.url,
-          referer: pageUrl,
-          mimeType,
-          expiresAt
-        });
-        return {
-          quality: stream.quality,
-          playbackUrl,
-          mimeType,
-          expiresAt: new Date(expiresAt).toISOString()
-        };
-      })
+      qualities: item.qualities
     }));
-    const streamCount = options.reduce((total, item) => total + item.streams.length, 0);
+    const streamCount = options.reduce((total, item) => total + item.qualities.length, 0);
     log("Filmix movie options parsed in " + (Date.now() - startedAt) +
       "ms; title=" + (title || "<empty>") +
       "; options_count=" + options.length +
