@@ -150,14 +150,23 @@ export function chooseMovieVariant(candidates, { quality = "max", translation = 
 
 export async function listMovieOptions(playerData, fetchManifest) {
   const candidates = await getMovieCandidates(playerData, fetchManifest);
-  return candidates.map((candidate) => ({
-    translation: candidate.translationName,
-    qualities: candidate.variants.map((variant) => variant.quality),
-    streams: candidate.variants.map((variant) => ({
-      quality: variant.quality,
-      url: variant.url
-    }))
-  }));
+  if (!Array.isArray(candidates)) {
+    throw new Error("Filmix movie candidate parser returned a non-array result: " +
+      (candidates === null ? "null" : typeof candidates));
+  }
+  return candidates.map((candidate, index) => {
+    if (!candidate || !Array.isArray(candidate.variants)) {
+      throw new Error("Filmix movie candidate has no variants array at index " + index);
+    }
+    return {
+      translation: String(candidate.translationName || ""),
+      qualities: candidate.variants.map((variant) => variant.quality),
+      streams: candidate.variants.map((variant) => ({
+        quality: variant.quality,
+        url: variant.url
+      }))
+    };
+  });
 }
 
 
