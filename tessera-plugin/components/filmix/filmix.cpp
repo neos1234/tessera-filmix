@@ -297,7 +297,8 @@ class FilmixCard : public tessera::Card {
       ESP_LOGI(TAG, "Play response received: request_id=%u ok=%s",
                static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
       if (!(message["ok"] | false)) {
-        const char *error = message["error"] | message["message"] | "no error details";
+        const char *error = message["error"] | "";
+        if (!error[0]) error = message["message"] | "no error details";
         ESP_LOGW(TAG, "Play command failed: request_id=%u error=%s",
                  static_cast<unsigned>(reply), error);
       }
