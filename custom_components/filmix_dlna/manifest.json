@@ -1,7 +1,7 @@
 {
   "domain": "filmix_dlna",
   "name": "Filmix DLNA",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "documentation": "https://github.com/neos1234/tessera-filmix",
   "issue_tracker": "https://github.com/neos1234/tessera-filmix/issues",
   "codeowners": [
