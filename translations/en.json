@@ -33,7 +33,8 @@
     "search_again": "SEARCH AGAIN",
     "paused": "Playback paused",
     "resumed": "Playback resumed",
-    "stopped": "Playback stopped"
+    "stopped": "Playback stopped",
+    "send_failed": "Could not send playback command"
   },
   "app": {
     "name": "Filmix",
