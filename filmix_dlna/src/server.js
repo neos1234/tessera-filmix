@@ -280,7 +280,12 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; video_translation_count=" + translationNames.length +
       "; translations=" + translationNames.join(" | "));
     const title = getMovieTitle(playerData);
+    log("Filmix movie options parsing started");
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
+    if (!Array.isArray(resolvedOptions)) {
+      throw new Error("Filmix movie options parser returned a non-array result");
+    }
+    log("Filmix movie options parsing completed; option_count=" + resolvedOptions.length);
     pruneExpiredFilmixStreams();
 
     // Always log the real Filmix CDN source URLs. Do not hide them behind
