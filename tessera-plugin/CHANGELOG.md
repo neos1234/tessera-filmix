@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.15 - 2026-12-02
+- Add INFO-level diagnostics for Filmix plugin setup, tile taps, card opening and touch coordinates.
+
 ## 0.1.14 - 2026-12-02
 - Resolve and cache per-quality Filmix stream proxy URLs when opening a movie card; reuse the selected URL for DLNA playback.
 
