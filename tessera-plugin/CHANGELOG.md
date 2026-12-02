@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 - 2026-12-02
+- Log Filmix playback button presses, request submission IDs and Home Assistant playback responses.
+- Distinguish an unsent playback command from a playback failure returned by Home Assistant.
+
+
 ## 0.1.9 - 2026-12-02
 - Detect movies, series, animated movies and animated series from Filmix URL paths before requesting playback options.
 - Avoid trying series lookup for known movie URLs and movie lookup for known series URLs.
