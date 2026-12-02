@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <base href="./">
+  <title>Filmix · DLNA</title>
+  <style>
+    :root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111827;color:#f3f4f6}
+    body{max-width:900px;margin:0 auto;padding:24px}
+    h1{font-size:1.6rem}h2{font-size:1.1rem;margin-top:24px}
+    section{background:#1f2937;border:1px solid #374151;border-radius:12px;padding:18px;margin:14px 0}
+    input,button{font:inherit;border-radius:8px;padding:10px;border:1px solid #4b5563}
+    input{background:#111827;color:white;width:min(100%,420px);box-sizing:border-box}
+    button{background:#2563eb;color:white;border:0;margin:4px 4px 4px 0;cursor:pointer}
+    button.secondary{background:#4b5563}button:disabled{opacity:.5}
+    pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111827;padding:12px;border-radius:8px}
+    .muted{color:#9ca3af}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    #status{font-weight:600}
+  </style>
+</head>
+<body>
+  <h1>Filmix · DLNA</h1>
+  <p class="muted">Панель управления дополнением Tessera Filmix DLNA</p>
+  <section>
+    <h2>Подключение</h2>
+    <div class="row"><input id="key" type="password" autocomplete="off" placeholder="API-ключ из настроек дополнения"><button id="save">Применить ключ</button></div>
+    <p id="status" class="muted">Проверка сервиса…</p>
+    <div class="row"><button id="health" class="secondary">Проверить сервис</button><button id="auth">Войти в Filmix</button></div>
+  </section>
+  <section>
+    <h2>Поиск фильмов</h2>
+    <div class="row"><input id="query" placeholder="Название фильма или сериала"><button id="search">Найти</button></div>
+    <pre id="results">Здесь появятся результаты поиска.</pre>
+  </section>
+  <section>
+    <h2>Телевизоры DLNA</h2>
+    <button id="discover">Найти телевизоры</button>
+    <button id="devices" class="secondary">Обновить список</button>
+    <pre id="devicesOut">Список пока не загружен.</pre>
+  </section>
+  <script>
+    const $=id=>document.getElementById(id);
+    let apiKey=sessionStorage.getItem("filmixApiKey")||"";
+    $("key").value=apiKey;
+    const show=(id,data)=>$(id).textContent=typeof data==="string"?data:JSON.stringify(data,null,2);
+    async function api(path,options={}){
+      const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(apiKey?{"X-API-Key":apiKey}:{}),...(options.headers||{})};
+      const response=await fetch(new URL(path,document.baseURI),{...options,headers});
+      const data=await response.json().catch(()=>({error:"HTTP "+response.status}));
+      if(!response.ok)throw new Error(data.error||"HTTP "+response.status);
+      return data;
+    }
+    async function run(fn,target){try{const data=await fn();if(target)show(target,data);return data}catch(e){if(target)show(target,"Ошибка: "+e.message);$("status").textContent="Ошибка: "+e.message;}}
+    $("save").onclick=()=>{apiKey=$("key").value.trim();sessionStorage.setItem("filmixApiKey",apiKey);$("status").textContent="Ключ сохранён в текущей вкладке.";};
+    $("health").onclick=()=>run(()=>api("api/health").then(d=>{$("status").textContent="Сервис работает · версия "+d.version+" · прокси "+(d.httpProxyEnabled?"включён":"выключен");return d;}),"results");
+    $("auth").onclick=()=>run(()=>api("api/filmix/authenticate",{method:"POST",body:"{}"}),"results");
+    $("search").onclick=()=>{const q=$("query").value.trim();if(q.length<2){show("results","Введите минимум 2 символа.");return;}run(()=>api("api/filmix/search?q="+encodeURIComponent(q)),"results");};
+    $("discover").onclick=()=>run(()=>api("api/dlna/discover",{method:"POST",body:"{}"}),"devicesOut");
+    $("devices").onclick=()=>run(()=>api("api/dlna/devices"),"devicesOut");
+    run(()=>api("api/health").then(d=>{$("status").textContent="Сервис работает · версия "+d.version+" · прокси "+(d.httpProxyEnabled?"включён":"выключен");return d;}),"results");
+  </script>
+</body>
+</html>
