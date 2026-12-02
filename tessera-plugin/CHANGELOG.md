@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.12 - 2026-12-02
+- Reuse in-flight DLNA discovery requests instead of overwriting their reply IDs.
+- Log DLNA discovery request IDs and renderer counts.
+
 ## 0.1.11 - 2026-12-02
 - Automatically discover DLNA renderers and resume a pending playback request when the device list is empty.
 
