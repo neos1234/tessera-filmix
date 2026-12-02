@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getMovieCandidates, chooseMovieVariant } from "../src/filmix-player.js";
+import { getMovieCandidates, chooseMovieVariant, decodePlayerjsValue } from "../src/filmix-player.js";
 
 const keys = [
   "2owKDUoGzsuLNEyhNx",
@@ -15,7 +15,7 @@ function encodePlayerjsValue(value) {
     String.fromCharCode(Number.parseInt(code, 16))
   );
   const base = Buffer.from(normalized, "binary").toString("base64");
-  const markers = [...keys].reverse().map((key) => {
+  const markers = [keys[1], keys[0], ...keys.slice(2)].map((key) => {
     const encodedKey = Buffer.from(encodeURIComponent(key).replace(/%([0-9A-F]{2})/g, (_m, code) =>
       String.fromCharCode(Number.parseInt(code, 16))
     ), "binary").toString("base64");
@@ -66,23 +66,14 @@ test("resolves a Filmix #2 manifest and extracts movie qualities", async () => {
   );
 });
 
-test("supports a split Filmix garbage marker", async () => {
+test("supports a split Filmix garbage marker", () => {
   const value = "https://filmix.my/pl/split.txt";
   const base = Buffer.from(value).toString("base64");
-  const marker = Buffer.from("19n1iKBr89ubskS5zT").toString("base64");
+  const marker = Buffer.from(keys[1]).toString("base64");
   const splitAt = 12;
-  const otherKeys = [
-    "2owKDUoGzsuLNEyhNx",
-    "IDaBt08C9Wf7lYr0eH",
-    "lNjI9V5U1gMnsxt4Qr",
-    "o9wPt0ii42GWeS7L7A"
-  ];
-  let encodedPayload = base.slice(0, 5) + marker.slice(0, splitAt) +
-    base.slice(5) + marker.slice(splitAt);
-  for (const key of otherKeys) encodedPayload += Buffer.from(key).toString("base64");
-  const encoded = "#2" + encodedPayload;
-  const candidates = await getMovieCandidates({
-    message: { translations: { video: { "Split": encoded } } }
-  });
-  assert.equal(candidates.length, 0);
+  const otherMarkers = [keys[0], ...keys.slice(2)]
+    .map((key) => Buffer.from(key).toString("base64")).join("");
+  const encoded = "#2" + marker.slice(0, splitAt) + base +
+    marker.slice(splitAt) + otherMarkers;
+  assert.equal(decodePlayerjsValue(encoded), value);
 });
