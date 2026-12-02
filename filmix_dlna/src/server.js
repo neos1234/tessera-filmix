@@ -223,7 +223,7 @@ app.get("/api/health", (_req, res) => {
   res.json({
     ok: true,
     service: "tessera-filmix-dlna",
-    version: "0.4.27",
+    version: "0.4.29",
     rendererCount: renderers.size,
     httpProxyEnabled: Boolean(proxyAgent),
     filmixConfigured: Boolean(process.env.FILMIX_LOGIN && process.env.FILMIX_PASSWORD)
@@ -380,6 +380,16 @@ async function resolveMovieHandler(req, res) {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
     log("Filmix play step 2/4: player-data received; elapsed_ms=" + (Date.now() - startedAt));
     const candidates = await getMovieCandidates(playerData, (url) => filmixAuth.fetchManifest(url));
+    if (!Array.isArray(candidates)) {
+      throw new Error("Filmix candidate parser returned a non-array result: " +
+        (candidates === null ? "null" : typeof candidates));
+    }
+    const invalidCandidate = candidates.find((item) =>
+      !item || typeof item.translationName !== "string" || !Array.isArray(item.variants)
+    );
+    if (invalidCandidate) {
+      throw new Error("Filmix candidate parser returned an invalid translation/variants entry");
+    }
     log("Filmix play step 3/4: candidates resolved; candidate_count=" + candidates.length +
       "; translations=" + candidates.map((item) => item.translationName).join(" | "));
     const selected = chooseMovieVariant(candidates, { quality, translation });
