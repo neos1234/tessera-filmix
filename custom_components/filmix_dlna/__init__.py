@@ -121,39 +121,25 @@ class FilmixClient:
                 selected["season"] = data.get("season", 1)
                 selected["episode"] = data.get("episode", 1)
                 resolved = await self.request("POST", "/api/filmix/play-episode", payload=selected)
-            elif data.get("playback_url"):
-                # The movie options response already contains a short-lived add-on
-                # proxy URL for the exact translation and quality selected on screen.
-                # Reuse it instead of resolving Filmix player-data a second time.
-                resolved = {
-                    "playbackUrl": data["playback_url"],
-                    "mimeType": data.get("playback_mime_type") or "video/mp4",
-                    "title": data.get("title") or "Filmix",
-                    "quality": selected["quality"],
-                    "translation": selected["translation"],
-                }
-                _LOGGER.info(
-                    "Filmix playback step 2/3: reusing selected stream proxy; quality=%s translation=%s mime_type=%s proxy_url=%s",
-                    resolved["quality"], resolved["translation"],
-                    resolved["mimeType"], resolved["playbackUrl"],
-                )
             else:
-                # Backward compatibility for clients that do not send a cached proxy URL.
                 resolved = await self.request("POST", "/api/filmix/resolve", payload=selected)
-            if command == "play_episode":
-                _LOGGER.info(
-                    "Filmix playback step 2/3: episode source resolved by add-on; quality=%s translation=%s mime_type=%s proxy_url=%s",
-                    resolved.get("quality", 0), resolved.get("translation", ""),
-                    resolved.get("mimeType", "video/mp4"), resolved.get("playbackUrl", "<missing>"),
-                )
-            _LOGGER.info("Filmix playback step 3/3: sending proxy URL to DLNA renderer; device_id=%s",
+            source_url = resolved.get("sourceUrl") or resolved.get("playbackUrl")
+            if not source_url:
+                raise HomeAssistantError("Filmix did not return a playable source URL")
+            _LOGGER.info(
+                "Filmix playback step 2/3: original source resolved; quality=%s translation=%s mime_type=%s source_host=%s",
+                resolved.get("quality", 0), resolved.get("translation", ""),
+                resolved.get("mimeType", "video/mp4"),
+                source_url.split("/", 3)[2] if "://" in source_url else "<invalid>",
+            )
+            _LOGGER.info("Filmix playback step 3/3: sending original source URL directly to DLNA renderer; device_id=%s",
                          data.get("device_id", "<none>"))
             played = await self.request(
                 "POST",
                 "/api/dlna/play",
                 payload={
                     "deviceId": data.get("device_id", ""),
-                    "mediaUrl": resolved["playbackUrl"],
+                    "mediaUrl": source_url,
                     "title": resolved.get("title", "Filmix"),
                     "mimeType": resolved.get("mimeType", "video/mp4"),
                 },
