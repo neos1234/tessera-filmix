@@ -20,7 +20,6 @@
 - Log Filmix playback button presses, request submission IDs and Home Assistant playback responses.
 - Distinguish an unsent playback command from a playback failure returned by Home Assistant.
 
-
 ## 0.1.9 - 2026-12-02
 - Detect movies, series, animated movies and animated series from Filmix URL paths before requesting playback options.
 - Avoid trying series lookup for known movie URLs and movie lookup for known series URLs.
@@ -29,31 +28,25 @@
 - Add the ESPHome component schema required to load Filmix from the plugin repository.
 
 ## 0.1.7
-- Lower the required plugin API to 0.24; Filmix uses no API features introduced after 0.24, allowing the stable Tessera app to build it.
-
+- Lower the required plugin API to 0.24 so the stable Tessera app can build the plugin.
 
 ## 0.1.6 - 2026-12-01
-- Target Tessera firmware 0.69.0 (plugin API 0.29); remove the redundant ESPHome minimum that blocked older screen profiles.
-
+- Target Tessera firmware 0.69.0 (plugin API 0.29).
 
 ## 0.1.5 - 2026-12-01
-- Allow rediscovering DLNA renderers from the device selector when none are found.
-- Clear the previous search when returning from playback to start a new search.
-
+- Allow rediscovering DLNA renderers and clear the previous search when starting a new one.
 
 ## 0.1.4 - 2026-12-01
 - Improve keyboard spacing for compact screens.
 
 ## 0.1.3 - 2026-12-01
-- Pause, resume and stop playback from the Tessera screen.
+- Add pause, resume and stop playback controls.
 
 ## 0.1.2 - 2026-12-01
-- Search with the Russian or English on-screen keyboard.
-- The card supports movie and series episode selection.
+- Add Russian and English search keyboards and movie/series episode selection.
 
 ## 0.1.1 - 2026-12-01
-- Select a season and episode of a series, as well as a movie.
-- Cycle through voice translations, quality and discovered DLNA renderers before playback.
+- Add season/episode, voice, quality and DLNA renderer selection.
 
 ## 0.1.0 - 2026-12-01
-- First beta: search Filmix, select a movie translation and quality, choose a DLNA renderer and start playback through Home Assistant.
+- First beta: search Filmix and start DLNA playback through Home Assistant.
