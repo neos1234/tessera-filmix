@@ -259,7 +259,7 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; video_translation_count=" + translationNames.length +
       "; translations=" + translationNames.join(" | "));
     const title = getMovieTitle(playerData);
-    const options = listMovieOptions(playerData);
+    const options = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
     log("Filmix movie options parsed in " + (Date.now() - startedAt) +
       "ms; title=" + (title || "<empty>") +
       "; options_count=" + options.length +
@@ -335,7 +335,8 @@ app.post("/api/filmix/play", async (req, res) => {
   const translation = String(req.body?.translation || "");
   try {
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
-    const selected = chooseMovieVariant(getMovieCandidates(playerData), { quality, translation });
+    const candidates = await getMovieCandidates(playerData, (url) => filmixAuth.fetchManifest(url));
+    const selected = chooseMovieVariant(candidates, { quality, translation });
     if (!selected?.variant?.url) return res.status(404).json({ error: "No playable source found for requested translation and quality" });
     const token = randomBytes(32).toString("hex");
     const expiresAt = Date.now() + FILMIX_STREAM_TTL_MS;
