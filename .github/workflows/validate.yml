@@ -14,10 +14,10 @@ jobs:
         with:
           node-version: 20
       - name: Install dependencies
-        working-directory: addon/filmix_dlna
+        working-directory: filmix_dlna
         run: npm install --no-audit --no-fund
       - name: Check JavaScript syntax
-        working-directory: addon/filmix_dlna
+        working-directory: filmix_dlna
         run: |
           node --check src/server.js
           node --check src/filmix-auth.js
