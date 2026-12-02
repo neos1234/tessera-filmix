@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.14 - 2026-12-02
+- Resolve and cache per-quality Filmix stream proxy URLs when opening a movie card; reuse the selected URL for DLNA playback.
+
 ## 0.1.13 - 2026-12-02
 - Add detailed playback tap, request, response-routing and pending-request diagnostics.
 
