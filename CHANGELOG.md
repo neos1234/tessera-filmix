@@ -1,7 +1,29 @@
 # Changelog
 
+## 0.1.15 - 2026-12-02
+- Add INFO-level diagnostics for Filmix plugin setup, tile taps, card opening and touch coordinates.
+
+## 0.1.14 - 2026-12-02
+- Resolve and cache per-quality Filmix stream proxy URLs when opening a movie card; reuse the selected URL for DLNA playback.
+
+## 0.1.13 - 2026-12-02
+- Add detailed playback tap, request, response-routing and pending-request diagnostics.
+
+## 0.1.12 - 2026-12-02
+- Reuse in-flight DLNA discovery requests instead of overwriting their reply IDs.
+- Log DLNA discovery request IDs and renderer counts.
+
+## 0.1.11 - 2026-12-02
+- Automatically discover DLNA renderers and resume a pending playback request when the device list is empty.
+
+## 0.1.10 - 2026-12-02
+- Log Filmix playback button presses, request submission IDs and Home Assistant playback responses.
+- Distinguish an unsent playback command from a playback failure returned by Home Assistant.
+
+
 ## 0.1.9 - 2026-12-02
-- Prevent movie pages from being treated as TV series when no movie variants are found.
+- Detect movies, series, animated movies and animated series from Filmix URL paths before requesting playback options.
+- Avoid trying series lookup for known movie URLs and movie lookup for known series URLs.
 
 ## 0.1.8 - 2026-12-02
 - Add the ESPHome component schema required to load Filmix from the plugin repository.
