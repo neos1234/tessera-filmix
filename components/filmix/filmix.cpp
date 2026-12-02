@@ -107,6 +107,7 @@ class FilmixCard : public tessera::Card {
     lv_obj_set_height(device_, ui::px(36));
     lv_obj_set_height(action_, ui::px(40));
 
+    on_theme();
     plugin_->open_card_ = this;
     page_ = Page::SEARCH;
     note_text_ = plugin_->text("keyboard_hint");
