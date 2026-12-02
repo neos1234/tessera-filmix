@@ -269,6 +269,7 @@ app.get("/api/filmix/movie", async (req, res) => {
       "; translations=" + translationNames.join(" | "));
     const title = getMovieTitle(playerData);
     const resolvedOptions = await listMovieOptions(playerData, (url) => filmixAuth.fetchManifest(url));
+    const baseUrl = publicBaseUrl(req);
     const options = resolvedOptions.map((item) => ({
       translation: item.translation,
       qualities: item.qualities,
@@ -284,7 +285,7 @@ app.get("/api/filmix/movie", async (req, res) => {
         });
         return {
           quality: stream.quality,
-          playbackUrl: publicBaseUrl(req) + "/api/filmix/stream/" + token,
+          playbackUrl: baseUrl + "/api/filmix/stream/" + token,
           mimeType,
           expiresAt: new Date(expiresAt).toISOString()
         };
