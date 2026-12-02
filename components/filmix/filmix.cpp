@@ -717,12 +717,12 @@ class FilmixCard : public tessera::Card {
       lv_obj_clear_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
       ui::set_text(query_label_, query_.empty() ? "_" : query_);
       ui::set_text(keyboard_, russian_keyboard_
-        ? "Й Ц У К Е Н Г Ш Щ З Х Ъ\n Ф Ы В А П Р О Л Д Ж Э\n  Я Ч С М И Т Ь Б Ю Ё\nDEL     SPACE     EN     SEARCH"
-        : "Q W E R T Y U I O P\n A S D F G H J K L\n  Z X C V B N M\nDEL     SPACE     RU     SEARCH");
+        ? "[Й] [Ц] [У] [К] [Е] [Н] [Г] [Ш] [Щ] [З] [Х] [Ъ]\n [Ф] [Ы] [В] [А] [П] [Р] [О] [Л] [Д] [Ж] [Э]\n  [Я] [Ч] [С] [М] [И] [Т] [Ь] [Б] [Ю] [Ё]\nDEL      SPACE      EN      SEARCH"
+        : "[Q] [W] [E] [R] [T] [Y] [U] [I] [O] [P]\n [A] [S] [D] [F] [G] [H] [J] [K] [L]\n  [Z] [X] [C] [V] [B] [N] [M]\nDEL      SPACE      RU      SEARCH");
     } else if (page_ == Page::RESULTS) {
       for (int i = 0; i < static_cast<int>(results_.size()) && i < MAX_RESULTS; ++i) {
         lv_obj_clear_flag(result_rows_[i], LV_OBJ_FLAG_HIDDEN);
-        ui::set_text(result_rows_[i], std::to_string(i + 1) + ". " + results_[i].title);
+        ui::set_text(result_rows_[i], "▶  " + (i < 9 ? "0" : "") + std::to_string(i + 1) + "   " + results_[i].title);
       }
     } else if (page_ == Page::OPTIONS) {
       lv_obj_clear_flag(voice_, LV_OBJ_FLAG_HIDDEN);
