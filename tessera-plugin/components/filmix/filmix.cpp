@@ -31,7 +31,7 @@ class FilmixTile : public tessera::Tile {
   }
 
   void on_tap() override {
-    ESP_LOGI(TAG, "Tile tap received: tile=%d plugin_id=%s", tile_, plugin_->plugin_id().c_str());
+    ESP_LOGI(TAG, "Tile tap received: tile=%d plugin_id=%s", tile_, plugin_->plugin_id());
     tessera::open_card(plugin_->plugin_id(), "browse", "", tile_);
   }
 
@@ -796,7 +796,7 @@ class FilmixCard : public tessera::Card {
 };
 
 void Filmix::setup() {
-  ESP_LOGI(TAG, "Filmix plugin setup: plugin_id=%s", plugin_id().c_str());
+  ESP_LOGI(TAG, "Filmix plugin setup: plugin_id=%s", plugin_id());
   add_tile("browse", [this]() { return new FilmixTile(this); });
   add_card("browse", [this]() { return new FilmixCard(this); }, true);
 }
