@@ -61,8 +61,19 @@ test("lists all translations and available qualities", async () => {
     "Dub B": encodePlayerjsValue("[1080p]https://cdn.example/b.mp4,[2160p]https://cdn.example/b-4k.mp4")
   }), async () => "");
   assert.deepEqual(options, [
-    { translation: "Dub A", qualities: [720] },
-    { translation: "Dub B", qualities: [1080, 2160] }
+    {
+      translation: "Dub A",
+      qualities: [720],
+      streams: [{ quality: 720, url: "https://cdn.example/a.mp4" }]
+    },
+    {
+      translation: "Dub B",
+      qualities: [1080, 2160],
+      streams: [
+        { quality: 1080, url: "https://cdn.example/b.mp4" },
+        { quality: 2160, url: "https://cdn.example/b-4k.mp4" }
+      ]
+    }
   ]);
 });
 
