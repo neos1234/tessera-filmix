@@ -13,18 +13,6 @@ namespace ui = tessera::ui;
 
 static const char *const TAG = "filmix";
 
-// Filmix movie pages use /film/, while TV series pages use /serial/.
-// Do not request a season/episode playlist when a movie has no parsed variants.
-static bool is_series_url(const std::string &value) {
-  const auto scheme_end = value.find("://");
-  if (scheme_end == std::string::npos) return false;
-  const auto path_start = value.find('/', scheme_end + 3);
-  if (path_start == std::string::npos) return false;
-  const std::string path = value.substr(path_start);
-  return path.find("/serial/") != std::string::npos ||
-         path.find("/series/") != std::string::npos;
-}
-
 class FilmixTile : public tessera::Tile {
  public:
   explicit FilmixTile(Filmix *plugin) : plugin_(plugin) {}
@@ -43,6 +31,7 @@ class FilmixTile : public tessera::Tile {
   }
 
   void on_tap() override {
+    ESP_LOGI(TAG, "Tile tap received: tile=%d plugin_id=%s", tile_, plugin_->plugin_id().c_str());
     tessera::open_card(plugin_->plugin_id(), "browse", "", tile_);
   }
 
@@ -67,6 +56,7 @@ class FilmixCard : public tessera::Card {
   }
 
   void open(const tessera::CardContext &context) override {
+    ESP_LOGI(TAG, "Card opened: width=%d height=%d", context.width, context.height);
     parent_ = context.parent;
     width_ = context.width;
     height_ = context.height;
@@ -137,6 +127,8 @@ class FilmixCard : public tessera::Card {
 
   void on_tap() override {
     const tessera::Point point = tessera::tap_point();
+    ESP_LOGI(TAG, "Card tap received: page=%u x=%d y=%d width=%d height=%d",
+             static_cast<unsigned>(page_), point.x, point.y, width_, height_);
     if (point.x < 0 || point.y < 0) return;
 
     if (page_ == Page::SEARCH) {
@@ -202,6 +194,7 @@ class FilmixCard : public tessera::Card {
         }
         render();
       } else {
+        ESP_LOGI(TAG, "Play button tapped");
         play();
       }
     }
@@ -219,21 +212,43 @@ class FilmixCard : public tessera::Card {
 
   void answer(JsonObjectConst message) {
     const uint32_t reply = message["re"] | 0u;
-    if (reply == devices_asked_) {
+    ESP_LOGD(TAG, "HA response received: request_id=%u ok=%s keys=%u pending(search=%u movie=%u series=%u devices=%u play=%u transport=%u)",
+             static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false",
+             static_cast<unsigned>(message.size()), static_cast<unsigned>(search_asked_),
+             static_cast<unsigned>(movie_asked_), static_cast<unsigned>(series_asked_),
+             static_cast<unsigned>(devices_asked_), static_cast<unsigned>(play_asked_),
+             static_cast<unsigned>(transport_asked_));
+    if (devices_asked_ && reply == devices_asked_) {
       devices_asked_ = 0;
-      if (message["ok"] | false) {
-        devices_.clear();
+      devices_.clear();
+      const bool discovery_ok = message["ok"] | false;
+      if (discovery_ok) {
         for (JsonObjectConst item : message["result"]["devices"].as<JsonArrayConst>()) {
           Device device;
           device.id = item["id"] | "";
           device.name = item["name"] | "DLNA renderer";
           if (!device.id.empty()) devices_.push_back(device);
         }
-        if (devices_.empty()) note_text_ = plugin_->text("no_devices");
-      } else {
-        note_text_ = plugin_->text("no_devices");
       }
-      render();
+      ESP_LOGI(TAG, "DLNA discovery response: request_id=%u ok=%s renderer_count=%u",
+               static_cast<unsigned>(reply), discovery_ok ? "true" : "false",
+               static_cast<unsigned>(devices_.size()));
+      if (play_when_devices_ready_) {
+        play_when_devices_ready_ = false;
+        if (!devices_.empty()) {
+          device_index_ = std::min(device_index_, devices_.size() - 1);
+          ESP_LOGI(TAG, "DLNA discovery completed; continuing pending playback with %u device(s)",
+                   static_cast<unsigned>(devices_.size()));
+          play();
+        } else {
+          ESP_LOGW(TAG, "Pending playback cancelled: DLNA discovery returned no devices");
+          note_text_ = plugin_->text("no_devices");
+          render();
+        }
+      } else {
+        if (devices_.empty()) note_text_ = plugin_->text("no_devices");
+        render();
+      }
       return;
     }
 
@@ -263,19 +278,21 @@ class FilmixCard : public tessera::Card {
     }
 
     if (reply == movie_asked_) {
+      ESP_LOGI(TAG, "Movie options response matched: request_id=%u ok=%s",
+               static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
       movie_asked_ = 0;
       if (message["ok"] | false) {
         parse_movie(message["result"].as<JsonObjectConst>());
-        if (translations_.empty()) {
-          if (is_series_url(selected_url_)) {
-            ESP_LOGI(TAG, "No movie variants found; loading series playlist for URL=%s", selected_url_.c_str());
-            series_asked_ = ask("series", selected_url_);
-            note_text_ = plugin_->text("loading");
-          } else {
-            ESP_LOGW(TAG, "No movie variants found for movie URL; skipping series lookup: %s", selected_url_.c_str());
-            page_ = Page::SEARCH;
-            note_text_ = plugin_->text("error");
-          }
+        ESP_LOGI(TAG, "Movie options parsed on device: translations=%u selected_url_length=%u",
+                 static_cast<unsigned>(translations_.size()),
+                 static_cast<unsigned>(selected_url_.size()));
+        if (translations_.empty() && selected_content_type_ == ContentType::UNKNOWN) {
+          // Only unknown URL formats use the legacy fallback to series lookup.
+          series_asked_ = ask("series", selected_url_);
+          note_text_ = plugin_->text("loading");
+        } else if (translations_.empty()) {
+          page_ = Page::SEARCH;
+          note_text_ = plugin_->text("error");
         } else {
           page_ = Page::OPTIONS;
           note_text_ = plugin_->text("choose_option");
@@ -308,6 +325,14 @@ class FilmixCard : public tessera::Card {
     }
 
     if (reply == play_asked_) {
+      ESP_LOGI(TAG, "Play response received: request_id=%u ok=%s",
+               static_cast<unsigned>(reply), (message["ok"] | false) ? "true" : "false");
+      if (!(message["ok"] | false)) {
+        const char *error = message["error"] | "";
+        if (!error[0]) error = message["message"] | "no error details";
+        ESP_LOGW(TAG, "Play command failed: request_id=%u error=%s",
+                 static_cast<unsigned>(reply), error);
+      }
       play_asked_ = 0;
       if (message["ok"] | false) {
         const std::string state = message["result"]["state"] | "";
@@ -340,6 +365,16 @@ class FilmixCard : public tessera::Card {
   static constexpr int MAX_RESULTS = 6;
   enum class Page : uint8_t { SEARCH, RESULTS, OPTIONS, PLAYBACK };
 
+  enum class ContentType : uint8_t { UNKNOWN, MOVIE, SERIES };
+
+  static ContentType content_type_from_url(const std::string &url) {
+    if (url.find("/film/") != std::string::npos || url.find("/mult/") != std::string::npos)
+      return ContentType::MOVIE;
+    if (url.find("/seria/") != std::string::npos || url.find("/multser/") != std::string::npos)
+      return ContentType::SERIES;
+    return ContentType::UNKNOWN;
+  }
+
   struct Result {
     std::string title;
     std::string url;
@@ -359,6 +394,8 @@ class FilmixCard : public tessera::Card {
   struct Translation {
     std::string name;
     std::vector<int> qualities;
+    std::vector<std::string> playback_urls;
+    std::vector<std::string> mime_types;
     std::vector<Season> seasons;
   };
 
@@ -388,11 +425,21 @@ class FilmixCard : public tessera::Card {
     if (!url.empty()) request["data"]["url"] = url;
     ESP_LOGI(TAG, "Sending command=%s URL length=%u value=%s", command,
              static_cast<unsigned>(url.size()), url.c_str());
-    return tessera::send(plugin_, request.as<JsonObjectConst>());
+    const uint32_t request_id = tessera::send(plugin_, request.as<JsonObjectConst>());
+    ESP_LOGI(TAG, "HA command queued: command=%s request_id=%u", command,
+             static_cast<unsigned>(request_id));
+    return request_id;
   }
 
   void ask_devices() {
+    if (devices_asked_) {
+      ESP_LOGI(TAG, "DLNA discovery already pending: request_id=%u",
+               static_cast<unsigned>(devices_asked_));
+      return;
+    }
     devices_asked_ = ask("devices");
+    ESP_LOGI(TAG, "DLNA discovery request submitted: request_id=%u",
+             static_cast<unsigned>(devices_asked_));
     if (!devices_asked_) note_text_ = plugin_->text("error");
   }
 
@@ -466,10 +513,15 @@ class FilmixCard : public tessera::Card {
     if (index < 0 || index >= static_cast<int>(results_.size())) return;
     selected_url_ = results_[index].url;
     selected_title_ = results_[index].title;
+    selected_content_type_ = content_type_from_url(selected_url_);
     ESP_LOGI(TAG, "Selected Filmix URL length=%u value=%s",
              static_cast<unsigned>(selected_url_.size()), selected_url_.c_str());
     translations_.clear();
-    movie_asked_ = ask("movie", selected_url_);
+    if (selected_content_type_ == ContentType::SERIES) {
+      series_asked_ = ask("series", selected_url_);
+    } else {
+      movie_asked_ = ask("movie", selected_url_);
+    }
     note_text_ = plugin_->text("loading");
     page_ = Page::OPTIONS;
     render();
@@ -482,9 +534,21 @@ class FilmixCard : public tessera::Card {
     for (JsonObjectConst item : result["options"].as<JsonArrayConst>()) {
       Translation translation;
       translation.name = item["translation"] | "";
-      for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
-        const int value = quality | 0;
-        if (value > 0) translation.qualities.push_back(value);
+      for (JsonObjectConst stream : item["streams"].as<JsonArrayConst>()) {
+        const int value = stream["quality"] | 0;
+        const std::string playback_url = stream["playbackUrl"] | "";
+        if (value > 0 && !playback_url.empty()) {
+          translation.qualities.push_back(value);
+          translation.playback_urls.push_back(playback_url);
+          translation.mime_types.push_back(stream["mimeType"] | "video/mp4");
+        }
+      }
+      // Backward compatibility with older add-on responses that only contain quality numbers.
+      if (translation.qualities.empty()) {
+        for (JsonVariantConst quality : item["qualities"].as<JsonArrayConst>()) {
+          const int value = quality | 0;
+          if (value > 0) translation.qualities.push_back(value);
+        }
       }
       if (!translation.name.empty() && !translation.qualities.empty()) translations_.push_back(translation);
     }
@@ -566,13 +630,34 @@ class FilmixCard : public tessera::Card {
   }
 
   void play() {
+    ESP_LOGI(TAG, "Play handler entered: page=%u translations=%u translation_index=%u quality_index=%u devices=%u device_index=%u series=%s",
+             static_cast<unsigned>(page_), static_cast<unsigned>(translations_.size()),
+             static_cast<unsigned>(translation_index_), static_cast<unsigned>(quality_index_),
+             static_cast<unsigned>(devices_.size()), static_cast<unsigned>(device_index_),
+             series_mode_ ? "true" : "false");
     const auto *qualities = selected_qualities();
-    if (translations_.empty() || !qualities || qualities->empty() ||
-        devices_.empty() || device_index_ >= devices_.size()) {
-      note_text_ = devices_.empty() ? plugin_->text("no_devices") : plugin_->text("error");
+    if (translations_.empty() || !qualities || qualities->empty()) {
+      ESP_LOGW(TAG, "Play aborted: translations=%u qualities=%u",
+               static_cast<unsigned>(translations_.size()),
+               static_cast<unsigned>(qualities ? qualities->size() : 0));
+      note_text_ = plugin_->text("error");
       render();
       return;
     }
+    if (devices_.empty()) {
+      ESP_LOGI(TAG, "No cached DLNA devices; starting discovery before playback");
+      play_when_devices_ready_ = true;
+      ask_devices();
+      if (devices_asked_) {
+        note_text_ = plugin_->text("discovering");
+      } else {
+        play_when_devices_ready_ = false;
+        note_text_ = plugin_->text("error");
+      }
+      render();
+      return;
+    }
+    if (device_index_ >= devices_.size()) device_index_ = 0;
     const auto &translation = translations_[translation_index_];
     const int quality = (*qualities)[std::min(quality_index_, qualities->size() - 1)];
     JsonDocument request;
@@ -582,6 +667,12 @@ class FilmixCard : public tessera::Card {
     request["data"]["quality"] = quality;
     request["data"]["translation"] = translation.name;
     request["data"]["device_id"] = devices_[device_index_].id;
+    request["data"]["title"] = selected_title_;
+    if (!series_mode_ && quality_index_ < translation.playback_urls.size()) {
+      request["data"]["playback_url"] = translation.playback_urls[quality_index_];
+      if (quality_index_ < translation.mime_types.size())
+        request["data"]["playback_mime_type"] = translation.mime_types[quality_index_];
+    }
     if (series_mode_) {
       const auto *season = selected_season();
       const auto *episode = selected_episode();
@@ -593,8 +684,17 @@ class FilmixCard : public tessera::Card {
       request["data"]["season"] = season->number;
       request["data"]["episode"] = episode->number;
     }
+    ESP_LOGI(TAG, "Sending playback request: command=%s quality=%d translation=%s device=%s device_id=%s page_url_length=%u cached_stream=%s stream_url_length=%u",
+             series_mode_ ? "play_episode" : "play_movie", quality, translation.name.c_str(),
+             devices_[device_index_].name.c_str(), devices_[device_index_].id.c_str(),
+             static_cast<unsigned>(selected_url_.size()),
+             (!series_mode_ && quality_index_ < translation.playback_urls.size()) ? "true" : "false",
+             (!series_mode_ && quality_index_ < translation.playback_urls.size())
+               ? static_cast<unsigned>(translation.playback_urls[quality_index_].size()) : 0u);
     play_asked_ = tessera::send(plugin_, request.as<JsonObjectConst>());
-    note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("error");
+    ESP_LOGI(TAG, "Playback request send result: request_id=%u",
+             static_cast<unsigned>(play_asked_));
+    note_text_ = play_asked_ ? plugin_->text("playing") : plugin_->text("send_failed");
     render();
   }
 
@@ -685,16 +785,18 @@ class FilmixCard : public tessera::Card {
   int width_ = 0, height_ = 0, result_step_ = 38, keyboard_row_height_ = 0;
   Page page_ = Page::SEARCH;
   std::string query_, note_text_, selected_url_, selected_title_;
+  ContentType selected_content_type_ = ContentType::UNKNOWN;
   std::vector<Result> results_;
   std::vector<Device> devices_;
   std::vector<Translation> translations_;
   size_t translation_index_ = 0, season_index_ = 0, episode_index_ = 0, quality_index_ = 0, device_index_ = 0;
-  bool series_mode_ = false, russian_keyboard_ = true;
+  bool series_mode_ = false, russian_keyboard_ = true, play_when_devices_ready_ = false;
   std::string transport_command_;
   uint32_t devices_asked_ = 0, search_asked_ = 0, movie_asked_ = 0, series_asked_ = 0, play_asked_ = 0, transport_asked_ = 0;
 };
 
 void Filmix::setup() {
+  ESP_LOGI(TAG, "Filmix plugin setup: plugin_id=%s", plugin_id().c_str());
   add_tile("browse", [this]() { return new FilmixTile(this); });
   add_card("browse", [this]() { return new FilmixCard(this); }, true);
 }
