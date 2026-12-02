@@ -242,18 +242,36 @@ app.get("/api/filmix/search", async (req, res) => {
 
 app.get("/api/filmix/movie", async (req, res) => {
   const pageUrl = String(req.query.url || "");
+  const startedAt = Date.now();
   log("Filmix movie request URL length=" + pageUrl.length + " value=" + pageUrl);
   try {
+    log("Filmix movie lookup started for", describeFilmixPageUrl(pageUrl));
     const playerData = await filmixAuth.getPlayerDataForUrl(pageUrl);
+    const message = playerData?.message;
+    const translations = message?.translations?.video;
+    const translationNames = translations && typeof translations === "object"
+      ? Object.keys(translations)
+      : [];
+    log("Filmix movie player-data received in " + (Date.now() - startedAt) +
+      "ms; root_type=" + typeof playerData +
+      "; root_keys=" + Object.keys(playerData || {}).join(",") +
+      "; message_keys=" + Object.keys(message || {}).join(",") +
+      "; video_translation_count=" + translationNames.length +
+      "; translations=" + translationNames.join(" | "));
+    const title = getMovieTitle(playerData);
+    const options = listMovieOptions(playerData);
+    log("Filmix movie options parsed in " + (Date.now() - startedAt) +
+      "ms; title=" + (title || "<empty>") +
+      "; options_count=" + options.length +
+      "; options=" + options.map((item) =>
+        item.translation + "[" + item.qualities.join(",") + "]"
+      ).join("; "));
     res.setHeader("Cache-Control", "no-store");
-    res.json({
-      url: pageUrl,
-      title: getMovieTitle(playerData),
-      options: listMovieOptions(playerData)
-    });
+    res.json({ url: pageUrl, title, options });
   } catch (error) {
     log("Filmix movie lookup failed for", describeFilmixPageUrl(pageUrl),
-      "(url_length=" + pageUrl.length + "):", error.message);
+      "(url_length=" + pageUrl.length +
+      "; elapsed_ms=" + (Date.now() - startedAt) + "):", error.message);
     res.status(502).json({ error: error.message });
   }
 });
